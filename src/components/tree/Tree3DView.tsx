@@ -246,6 +246,10 @@ function disposeObject3D(obj: THREE.Object3D) {
       } else {
         mat?.dispose();
       }
+      // instanceMatrix/instanceColor GPU buffers are only released by the mesh's own dispose event
+      if (child instanceof THREE.InstancedMesh) {
+        child.dispose();
+      }
     }
   });
 }

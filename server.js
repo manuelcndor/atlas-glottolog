@@ -56,11 +56,18 @@ app.use(
   }),
 );
 
-app.get('*', (req, res, next) => {
-  if (req.method !== 'GET') {
-    next();
+// Missing files (stale hashed chunks, robots.txt…) must be real 404s: answering index.html
+// with a 200 breaks lazy imports and makes crawlers index pages that do not exist.
+app.use((req, res, next) => {
+  if (req.path.startsWith('/assets/') || /\.[^/]*$/.test(req.path)) {
+    res.status(404).set('Cache-Control', 'no-store').type('text/plain').send('Not found');
     return;
   }
+  next();
+});
+
+// Express also routes HEAD requests through GET handlers.
+app.get('*', (_req, res) => {
   if (!fs.existsSync(indexHtmlPath)) {
     res.status(503).json({ error: 'Build not found. Run npm run build first.' });
     return;

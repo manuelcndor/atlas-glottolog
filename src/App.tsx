@@ -14,6 +14,7 @@ import {
   UnfoldVertical,
   X,
 } from 'lucide-react';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { GlobalSearch } from './components/GlobalSearch';
 import { HeaderBar } from './components/HeaderBar';
 import { InspectorPanel } from './components/InspectorPanel';
@@ -456,6 +457,9 @@ export function App() {
 
     // Avoid reloading if we already hold this exact tree (unless retrying)
     if (rawTreeFamilyId === summary.id && treeRetry === loadedRetryRef.current) {
+      // Going back to the loaded tree may have cancelled another family's load or left its error behind
+      setTreeLoading(false);
+      setTreeError(null);
       return;
     }
 
@@ -778,6 +782,14 @@ export function App() {
     [focusedSubtreeId],
   );
 
+  // Makes the tree already in memory the active one again, dropping any other family still loading or failed
+  const reactivateLoadedFamily = useCallback((familyId: string) => {
+    pendingTargetRef.current = null;
+    loadedRetryRef.current = 0;
+    setTreeRetry(0);
+    setActiveFamilyId(familyId);
+  }, []);
+
   const openFamily = useCallback(
     (
       rootId: string,
@@ -805,6 +817,7 @@ export function App() {
       }
 
       if (rawTree && rawTreeFamilyId === rootId) {
+        reactivateLoadedFamily(rootId);
         const nextNodeId = options?.nodeId ?? rawTree.id;
         const filtered = filterTreeByDialects(rawTree, showDialectsRef.current);
         if (options?.autoPlayLineage && options.nodeId && !options.compareNodeId) {
@@ -837,7 +850,7 @@ export function App() {
       setTreeRetry(0);
       setActiveFamilyId(rootId);
     },
-    [rootsById, rawTree, rawTreeFamilyId, navigateToNodeInLoadedTree, pushToast, stopLineageAnimation, runLineageAnimation, t],
+    [rootsById, rawTree, rawTreeFamilyId, reactivateLoadedFamily, navigateToNodeInLoadedTree, pushToast, stopLineageAnimation, runLineageAnimation, t],
   );
 
   const handleStartJourney = useCallback(
@@ -994,6 +1007,7 @@ export function App() {
       }
 
       if (rawTree && rawTreeFamilyId === result.rootId) {
+        reactivateLoadedFamily(result.rootId);
         const filtered = filterTreeByDialects(rawTree, nextDialects);
         const insideFocus =
           focusedSubtreeId && focusedSubtreeId !== rawTree.id
@@ -1034,6 +1048,7 @@ export function App() {
       filteredFullTree,
       rawTree,
       rawTreeFamilyId,
+      reactivateLoadedFamily,
       activeView,
       focusedSubtreeId,
       pushToast,
@@ -1577,29 +1592,34 @@ export function App() {
 
         <div className="relative flex min-h-0 flex-1 overflow-hidden">
           <div className="relative min-w-0 flex-1 overflow-hidden">
-            {activeView === 'tree3d' ? (
-              <Suspense
-                fallback={
-                  <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[var(--bg-canvas)] px-6 text-center">
-                    <Loader2 className="h-6 w-6 animate-spin text-[var(--accent-lineage)]" />
-                    <p className="font-serif-editorial text-lg text-[var(--text-primary)]">
-                      {t('Preparing 3D Living Canopy…', 'Preparando árbol 3D vivo…', 'Подготовка 3D-древа…')}
-                    </p>
-                  </div>
-                }
-              >
-                <Tree3DView
-                  {...treeProps}
-                  onSwitchTo2D={() => handleSelectView('organic')}
-                />
-              </Suspense>
-            ) : activeView === 'organic' ? (
-              <OrganicTreeView {...treeProps} />
-            ) : activeView === 'cladogram' ? (
-              <CladogramView {...treeProps} />
-            ) : (
-              <RadialTreeView {...treeProps} />
-            )}
+            <ErrorBoundary
+              key={activeView}
+              onSwitchTo2D={activeView === 'tree3d' ? () => handleSelectView('organic') : undefined}
+            >
+              {activeView === 'tree3d' ? (
+                <Suspense
+                  fallback={
+                    <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[var(--bg-canvas)] px-6 text-center">
+                      <Loader2 className="h-6 w-6 animate-spin text-[var(--accent-lineage)]" />
+                      <p className="font-serif-editorial text-lg text-[var(--text-primary)]">
+                        {t('Preparing 3D Living Canopy…', 'Preparando árbol 3D vivo…', 'Подготовка 3D-древа…')}
+                      </p>
+                    </div>
+                  }
+                >
+                  <Tree3DView
+                    {...treeProps}
+                    onSwitchTo2D={() => handleSelectView('organic')}
+                  />
+                </Suspense>
+              ) : activeView === 'organic' ? (
+                <OrganicTreeView {...treeProps} />
+              ) : activeView === 'cladogram' ? (
+                <CladogramView {...treeProps} />
+              ) : (
+                <RadialTreeView {...treeProps} />
+              )}
+            </ErrorBoundary>
 
             {/* Mobile floating pill for selected node (< lg when Inspector is closed) */}
             {!inspectorOpen && (
