@@ -1,0 +1,119 @@
+# Phylogenetic Language Atlas (`atlas-glottolog`)
+
+Interactive 3D and 2D phylogenetic language tree atlas built from **Glottolog 5.4** and enriched with **Google Research LinguaMeta**.
+
+- **Live site:** https://atlas-glottolog.cloud.run
+- **Coverage:** 27,275 languoids · 237 families · 183 language isolates · 8 special groups · 8,623 languages · 13,773 dialects
+- **Enrichment:** 7,473 LinguaMeta matches · 5,463 languages with estimated L1+L2 speaker counts · 9,342 Glottolog MED documentation ratings · native endonyms · ISO 15924 writing systems · CLDR official status · Wikidata links & descriptions
+
+## Features
+
+- **Four synchronized tree lenses:**
+  - **3D Living Canopy (`Tree3DView`):** WebGL / Three.js 3D sculptural tree with rising sap particles, almond leaves, isolate bonsai mode, camera presets, MRCA double-gyroscope comparison rings, and HD PNG export.
+  - **2D Organic Tree (`OrganicTreeView`):** Upward canopy with tapered branches and animated lineage playback.
+  - **Cladogram (`CladogramView`):** Classic left-to-right taxonomic tree with curved or orthogonal branches.
+  - **Radial Wheel (`RadialTreeView`):** 360° circular layout for large families.
+- **Editorial Panorama (`PanoramaView`):**
+  - Interactive botanical world-tree hero with Matter.js rigid-body script seals (`FloatingScriptTiles`).
+  - Scroll-driven phylogenetic relay (`LineageRelaySection`) with MRCA presets (`Spanish ↔ Russian`, `English ↔ Hindi`, `Malagasy ↔ Hawaiian`).
+  - Global Origins Map + Size Treemap switchable between **By languages** and **By speakers** (`L1+L2`).
+  - Complete World Directory searchable by English/Spanish/Russian names, native endonyms, ISO 639-3, and Glottocode, sortable by languages, speakers, depth, subfamilies, or alphabetically.
+- **Inspector & Global Search:** Detailed specimen panel with copyable Glottocode / ISO 639-3, L1+L2 speaker counts (with family coverage notes), AES vitality (1–6), Glottolog MED documentation depth (1–5), embedded world mini-map, writing systems, official status, full ancestral lineage, and direct links to Glottolog.org and Wikidata.
+- **Localization & Theme:** English (default), Spanish, and Russian (`PolyglotVernier`); uniform Obsidian Dark default with full-site Warm Archival Parchment toggle (`CelestialEclipseDial`).
+
+## Quick Start
+
+Requires [Bun](https://bun.sh) (or Node.js 22+).
+
+```bash
+bun install
+bun run dev
+```
+
+Build and verify locally:
+
+```bash
+bun run typecheck
+bun run build
+PORT=8080 node server.js
+```
+
+## Data Pipeline
+
+Prebuilt JSON datasets are already committed in `public/data/` (~6.2 MB) so local builds and AI agents can work immediately without downloading external archives.
+
+To rebuild `public/data/` from raw Glottolog 5.4 and LinguaMeta sources:
+
+```bash
+bun run data:build
+```
+
+`scripts/build-glottolog-data.mjs` caches source archives in `data-raw/` (gitignored):
+- `glottolog_languoid.csv.zip` (Glottolog 5.4 via Zenodo)
+- `languages.csv` & `values.csv` (Glottolog 5.4 CLDF)
+- `linguameta.tsv` (Google Research `url-nlp`)
+
+> **Speaker aggregation note:** Direct L1+L2 speaker counts are attached only to language/dialect nodes and summed strictly bottom-up for families so ISO macrolanguages never double-count member languages. Multilingual speakers may legitimately appear in more than one language's L1+L2 estimate.
+
+## Project Structure
+
+```text
+├── index.html                  # App shell & theme initialization (Obsidian Dark default)
+├── server.js                   # Express production server (serves dist/ + /api/health)
+├── scripts/
+│   └── build-glottolog-data.mjs # Glottolog 5.4 + LinguaMeta -> public/data/*.json pipeline
+├── public/data/                # Prebuilt overview.json, isolates.json, search-index.json, trees/*.json
+└── src/
+    ├── App.tsx                 # Top-level view state, URL sync, theme & comparison state
+    ├── types/glottolog.ts      # Core data interfaces (TreeNode, RootSummary, DatasetMeta, MedLevel)
+    ├── lib/
+    │   ├── i18n.tsx            # EN (default) / ES / RU localization & pluralization
+    │   ├── theme.ts            # Palettes, AES/MED metadata, compact speaker/script/official formatters
+    │   ├── treeUtils.ts        # Tree traversal, MRCA comparison, search index scoring
+    │   ├── tree3dLayout.ts     # 3D canopy coordinates & layout
+    │   ├── tree3dGeometry.ts   # Procedural Three.js trunk, branch, leaf & glow geometry
+    │   ├── scriptTilePhysics.ts # Lazy-loaded Matter.js physics engine for landing seals
+    │   └── fitLines.ts         # Multilingual display headline scaler (Latin + Cyrillic)
+    └── components/
+        ├── PanoramaView.tsx    # Landing acts, Origins Map/Treemap, Directory, Citations
+        ├── InspectorPanel.tsx  # Node specimen drawer (speakers, AES, MED, scripts, official, Wikidata)
+        ├── GlobalSearch.tsx    # Cmd/Ctrl+K search modal (names, aliases, endonyms, ISO, Glottocode)
+        ├── HeaderBar.tsx       # Navigation + bespoke controls
+        ├── controls/           # PolyglotVernier, CelestialEclipseDial, AstrolabeWanderButton
+        ├── icons/              # Custom SVG cartographic glyphs & script seals
+        ├── landing/            # FloatingScriptTiles, LineageRelaySection
+        └── tree/               # Tree3DView, OrganicTreeView, CladogramView, RadialTreeView, TreeToolbar
+```
+
+## Cloud Run Deployment (Starter Tier)
+
+This app is deployed on Google Cloud Run using the managed Node.js 22 runtime (no `Dockerfile` or `project.toml`):
+
+- **Project:** `voltaic-harmony-f3zd3`
+- **Region:** `us-west2`
+- **Service:** `atlas-filogenetico`
+- **Custom Domain:** `https://atlas-glottolog.cloud.run`
+
+Before deploying via `--run-upload`, build the frontend and prune `devDependencies` so the uploaded bundle stays lean:
+
+```bash
+bun install
+bun run typecheck && bun run build
+rm -rf node_modules && bun install --production --frozen-lockfile && node --check server.js
+```
+
+Then deploy:
+
+```bash
+CLOUDSDK_CORE_INTERACTIVE_UX_STYLE=OFF gcloud alpha run deploy atlas-filogenetico \
+  --project="voltaic-harmony-f3zd3" \
+  --billing-project="voltaic-harmony-f3zd3" \
+  --source . --no-build --base-image=nodejs22 --run-upload \
+  --region="us-west2" --allow-unauthenticated \
+  --max=1 --no-cpu-boost --labels=managed-by=antigravity --quiet
+```
+
+## Data Sources & Citations
+
+- **Glottolog 5.4:** Hammarström, Harald & Forkel, Robert & Haspelmath, Martin & Bank, Sebastian. 2026. *Glottolog 5.4.* Leipzig: Max Planck Institute for Evolutionary Anthropology.
+- **LinguaMeta:** Ritchie, Sandy & van Esch, Daan & Okonkwo, Uche & Vashishth, Shikhar & Drummond, Emily. 2024. *LinguaMeta: Unified Metadata for Thousands of Languages.* LREC-COLING 2024. Google Research.

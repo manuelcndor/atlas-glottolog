@@ -1,0 +1,45 @@
+{
+  "name": "atlas-filogenetico-glottolog",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "data:build": "node scripts/build-glottolog-data.mjs"
+  },
+  "dependencies": {
+    "compression": "^1.8.0",
+    "d3-hierarchy": "^3.1.2",
+    "d3-selection": "^3.0.0",
+    "d3-shape": "^3.2.0",
+    "d3-transition": "^3.0.1",
+    "d3-zoom": "^3.0.0",
+    "express": "^4.21.2",
+    "lucide-react": "^0.511.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.4",
+    "@types/compression": "^1.7.5",
+    "@types/d3-hierarchy": "^3.1.7",
+    "@types/d3-selection": "^3.0.11",
+    "@types/d3-shape": "^3.1.6",
+    "@types/d3-transition": "^3.0.9",
+    "@types/d3-zoom": "^3.0.8",
+    "@types/express": "^4.17.21",
+    "@types/matter-js": "^0.20.2",
+    "@types/react": "^19.1.2",
+    "@types/react-dom": "^19.1.2",
+    "@types/three": "^0.188.0",
+    "@vitejs/plugin-react": "^4.4.1",
+    "matter-js": "^0.20.0",
+    "tailwindcss": "^4.1.4",
+    "three": "^0.188.0",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5"
+  }
+}

@@ -1,0 +1,740 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+  --bg-canvas: #faf7f0;
+  --bg-panel: #ffffff;
+  --bg-subtle: #f1ece0;
+  --border-color: #e3ddd0;
+  --text-primary: #1c1b18;
+  --text-secondary: #5a554c;
+  --text-muted: #827b6f;
+  --accent-lineage: #c04a2e;
+  --accent-secondary: #2563a6;
+
+  --tree-link-color: #d4cbb9;
+  --tree-halo-color: #faf7f0;
+  --scrollbar-thumb: #cdc4b3;
+  --scrollbar-thumb-hover: #b2a794;
+}
+
+.dark {
+  color-scheme: dark;
+  --bg-canvas: #050709;
+  --bg-panel: #0c0f14;
+  --bg-subtle: #141820;
+  --border-color: rgba(255, 255, 255, 0.12);
+  --text-primary: #f5f3ee;
+  --text-secondary: #a6a39b;
+  --text-muted: #767a84;
+  --accent-lineage: #f08a6c;
+  --accent-secondary: #6eb4f7;
+
+  --tree-link-color: #2c3442;
+  --tree-halo-color: #050709;
+  --scrollbar-thumb: #313a4a;
+  --scrollbar-thumb-hover: #475368;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+      'Segoe UI', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    transition: background-color 180ms ease, color 180ms ease;
+  }
+
+  ::selection {
+    background-color: color-mix(in srgb, var(--accent-lineage) 22%, transparent);
+    color: var(--text-primary);
+  }
+}
+
+.font-serif-editorial {
+  font-family: 'Source Serif 4', ui-serif, Georgia, Cambria, 'Times New Roman', serif;
+  font-optical-sizing: auto;
+}
+
+.font-mono-code {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Thin editorial scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar-thumb);
+  border-radius: 9999px;
+  border: 1.5px solid transparent;
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-thumb-hover);
+}
+
+/* Phylogenetic SVG tree styles */
+.tree-canvas-svg {
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.tree-link {
+  fill: none;
+  stroke: var(--tree-link-color);
+  transition: stroke 180ms ease, stroke-opacity 180ms ease, stroke-width 180ms ease;
+}
+
+.tree-link-highlighted {
+  stroke: var(--accent-lineage);
+  stroke-opacity: 1;
+}
+
+.tree-node {
+  cursor: pointer;
+}
+
+.tree-node-label {
+  paint-order: stroke fill;
+  stroke: var(--tree-halo-color);
+  stroke-width: 3.5px;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  transition: fill 150ms ease, stroke 180ms ease, opacity 150ms ease;
+}
+
+.tree-node-label-strong {
+  paint-order: stroke fill;
+  stroke: var(--tree-halo-color);
+  stroke-width: 4.5px;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+@keyframes node-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.72;
+  }
+  70% {
+    transform: scale(2.05);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(2.05);
+    opacity: 0;
+  }
+}
+
+.node-selected-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: node-pulse 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes sap-flow {
+  from {
+    stroke-dashoffset: 36;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.sap-flow-line {
+  stroke-dasharray: 7 11;
+  animation: sap-flow 1.8s linear infinite;
+}
+
+@keyframes canopy-bloom {
+  0% {
+    transform: scale(0.62);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.tree-canopy-bloom {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: canopy-bloom 360ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes branch-sprout {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.tree-branch-sprout {
+  animation: branch-sprout 340ms ease-out both;
+}
+
+@keyframes map-beacon {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(2.8);
+    opacity: 0;
+  }
+}
+
+.map-beacon-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: map-beacon 2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+@keyframes hero-sway {
+  0%, 100% {
+    transform: rotate(-1.2deg);
+  }
+  50% {
+    transform: rotate(1.2deg);
+  }
+}
+
+.hero-tree-sway {
+  transform-origin: 50% 90%;
+  animation: hero-sway 6s ease-in-out infinite;
+}
+
+.tree-leaf-interactive {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.tree-node:hover .tree-leaf-interactive {
+  transform: scale(1.1);
+}
+
+@keyframes hero-canopy-breathe {
+  0%, 100% {
+    opacity: 0.72;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.96;
+    transform: scale(1.04);
+  }
+}
+
+.hero-canopy-glow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: hero-canopy-breathe 7.5s ease-in-out infinite;
+}
+
+.hero-branch-dim {
+  opacity: 0.24;
+  transition: opacity 220ms ease;
+}
+
+.hero-branch-active {
+  opacity: 1;
+  transition: opacity 220ms ease;
+}
+
+.atlas-origin-dot {
+  transition: fill-opacity 160ms ease, stroke-opacity 160ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.atlas-origin-dot:hover {
+  transform: scale(1.35);
+}
+
+/* Bespoke Cartographic Observatory Controls */
+.vernier-rail {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 7px;
+  border: 1px solid var(--border-color);
+  background:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0,
+      transparent 7px,
+      color-mix(in srgb, var(--text-muted) 22%, transparent) 7px,
+      color-mix(in srgb, var(--text-muted) 22%, transparent) 8px
+    )
+    bottom center / calc(100% - 10px) 3px no-repeat,
+    color-mix(in srgb, var(--bg-subtle) 92%, var(--border-color));
+  box-shadow: inset 0 1px 2px rgba(28, 27, 24, 0.08);
+}
+
+.dark .vernier-rail {
+  background:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0,
+      transparent 7px,
+      rgba(246, 241, 231, 0.14) 7px,
+      rgba(246, 241, 231, 0.14) 8px
+    )
+    bottom center / calc(100% - 10px) 3px no-repeat,
+    rgba(9, 13, 17, 0.72);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.48);
+}
+
+.vernier-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  bottom: 2px;
+  width: calc((100% - 4px) / 3);
+  border-radius: 5px;
+  background: var(--bg-panel);
+  border: 1px solid color-mix(in srgb, var(--border-color) 90%, var(--text-muted));
+  box-shadow:
+    0 1px 2px rgba(28, 27, 24, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  transition: transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  pointer-events: none;
+}
+
+.vernier-thumb::after {
+  content: '';
+  position: absolute;
+  left: 20%;
+  right: 20%;
+  bottom: 1.5px;
+  height: 1.75px;
+  border-radius: 9999px;
+  background: var(--accent-lineage);
+  opacity: 0.9;
+}
+
+.dark .vernier-thumb {
+  background: #1f2733;
+  border-color: rgba(232, 184, 92, 0.28);
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.dark .vernier-thumb::after {
+  background: #e8b85c;
+}
+
+.eclipse-bezel {
+  position: relative;
+  border: 1px solid color-mix(in srgb, var(--border-color) 85%, var(--text-muted));
+  background: radial-gradient(
+    circle at 35% 30%,
+    color-mix(in srgb, var(--bg-panel) 96%, #e8b85c),
+    var(--bg-subtle)
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 1px 2px rgba(28, 27, 24, 0.08);
+  transition: border-color 220ms ease, transform 220ms ease;
+}
+
+.dark .eclipse-bezel {
+  border-color: rgba(232, 184, 92, 0.3);
+  background: radial-gradient(circle at 35% 30%, #1d2633, #0d1218);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.eclipse-bezel:hover {
+  border-color: var(--accent-lineage);
+}
+
+.eclipse-icon-anim {
+  transition: transform 420ms cubic-bezier(0.34, 1.36, 0.64, 1), opacity 280ms ease;
+}
+
+.compass-rose-spin {
+  transform-origin: center;
+  transition: transform 720ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.group:hover .compass-rose-nudge {
+  transform: rotate(32deg);
+}
+
+.compass-rose-nudge {
+  transform-origin: center;
+  transition: transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.instrument-console {
+  background-color: color-mix(in srgb, var(--bg-panel) 94%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border-color) 82%, var(--text-muted));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--bg-canvas) 65%, transparent),
+    0 10px 30px rgba(28, 27, 24, 0.1);
+}
+
+.dark .instrument-console {
+  border-color: rgba(148, 163, 184, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 14px 36px rgba(0, 0, 0, 0.52);
+}
+
+.tree3d-label-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform, opacity;
+  pointer-events: auto;
+  transform-origin: center center;
+}
+
+/* t3.codes-inspired tactile kinetic utilities */
+.atlas-squircle {
+  border-radius: 25%;
+}
+
+.atlas-tilt {
+  rotate: var(--r, 0deg);
+  transition:
+    transform 280ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    rotate 280ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    border-color 200ms ease,
+    box-shadow 220ms ease;
+}
+
+.atlas-tilt-interactive:hover {
+  rotate: 0deg;
+  transform: translateY(-4px);
+}
+
+@keyframes atlas-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.atlas-rise {
+  animation: atlas-rise-in 680ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: var(--d, 0ms);
+}
+
+@keyframes atlas-mark-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px) rotate(18deg) scale(0.65);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+}
+
+.atlas-mark-in {
+  animation: atlas-mark-in 850ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: var(--d, 0ms);
+}
+
+.atlas-logo-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 35;
+  width: 100%;
+  height: 0;
+  overflow-x: clip;
+  pointer-events: none;
+}
+
+body > .atlas-logo-layer .atlas-float-mark {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: auto !important;
+  bottom: auto !important;
+  rotate: 0deg !important;
+  pointer-events: auto;
+  cursor: grab;
+  will-change: transform;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+body > .atlas-logo-layer .atlas-float-mark:active {
+  cursor: grabbing;
+}
+
+body > .atlas-logo-layer .atlas-float-card {
+  animation: none;
+  rotate: none;
+}
+
+.atlas-logo-layer svg {
+  pointer-events: none;
+}
+
+.atlas-scroll-fade {
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 52px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 52px), transparent);
+}
+
+@media (min-width: 1024px) {
+  .atlas-scroll-fade {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
+
+/* Scroll-driven sticky phylogenetic relay (inspired by t3.codes Relay.astro) */
+.atlas-relay {
+  position: relative;
+  padding-block: 5.5rem;
+}
+
+.atlas-relay-lanes {
+  display: grid;
+  grid-template: auto auto auto / 108px repeat(9, minmax(0, 1fr));
+  gap: 1.5rem 0;
+  align-items: center;
+  position: relative;
+}
+
+.atlas-relay-lane-label {
+  grid-column: 1 / 2;
+  display: flex;
+  align-items: center;
+  height: 100%;
+  border-top: 1px solid var(--border-color);
+  padding-top: 0.5rem;
+}
+
+.atlas-relay-box {
+  grid-area: 1 / 2 / 2 / 8;
+  z-index: 2;
+  margin-inline: 8px;
+}
+
+.atlas-relay-node {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  z-index: 1;
+  margin-inline: 8px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-panel);
+}
+
+.dark .atlas-relay-node {
+  background: #0d1015;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.atlas-relay-done {
+  border-color: #2c6b43;
+}
+
+.atlas-relay-wires {
+  position: relative;
+  grid-area: 1 / 2 / 4 / 11;
+  align-self: stretch;
+  pointer-events: none;
+}
+
+.atlas-relay-wires i {
+  position: absolute;
+  display: block;
+  background: color-mix(in srgb, var(--text-muted) 65%, transparent);
+  transform-origin: 0 0;
+}
+
+.dark .atlas-relay-wires i {
+  background: #5a606c;
+}
+
+.atlas-relay-wires .wire-a {
+  left: 16.5%;
+  top: 22%;
+  width: 1.5px;
+  height: 29%;
+  scale: 1 var(--p, 1);
+}
+
+.atlas-relay-wires .wire-b {
+  left: 33%;
+  top: 52%;
+  width: 4%;
+  height: 1.5px;
+  scale: var(--p, 1) 1;
+}
+
+.atlas-relay-wires .wire-c {
+  left: 66%;
+  top: 52%;
+  width: 4%;
+  height: 1.5px;
+  scale: var(--p, 1) 1;
+}
+
+.atlas-relay-wires .wire-d {
+  left: 83%;
+  top: 52%;
+  width: 1.5px;
+  height: 30%;
+  scale: 1 var(--p, 1);
+}
+
+.atlas-relay-wires .wire-e {
+  left: 49%;
+  top: 22%;
+  width: 1.5px;
+  height: 60%;
+  transform-origin: 0 100%;
+  scale: 1 var(--p, 1);
+  opacity: 0.35;
+}
+
+.atlas-relay-link {
+  display: none;
+}
+
+@media (min-width: 1081px) and (min-height: 680px) and (prefers-reduced-motion: no-preference) {
+  .atlas-relay {
+    height: calc(5.5rem + 560px + 135vh);
+    padding-bottom: 0;
+  }
+
+  .atlas-relay-stage {
+    position: sticky;
+    top: max(4.25rem, calc((100vh - 560px) / 2));
+  }
+
+  .atlas-relay-lane-label {
+    opacity: clamp(0.18, calc(var(--scrolled, 1) * 5 - 0.5), 1);
+  }
+
+  .atlas-relay-box {
+    transform-origin: 0 0;
+    translate: calc((1 - var(--p, 1)) * 28px) calc((1 - var(--p, 1)) * 24px);
+    scale: calc(1 + (1 - var(--p, 1)) * 0.18);
+    rotate: calc((1 - var(--p, 1)) * -1.4deg);
+  }
+
+  .atlas-relay-node {
+    opacity: clamp(0, calc(var(--p, 1) * 2.4), 1);
+    translate: 0 calc((1 - var(--p, 1)) * -48px);
+    rotate: calc((1 - var(--p, 1)) * 5deg);
+  }
+}
+
+@media (max-width: 1080px) {
+  .atlas-relay {
+    padding-block: 4rem;
+  }
+
+  .atlas-relay-lanes {
+    display: block;
+    max-width: 680px;
+  }
+
+  .atlas-relay-lane-label,
+  .atlas-relay-wires {
+    display: none;
+  }
+
+  .atlas-relay-box,
+  .atlas-relay-node {
+    margin: 0;
+  }
+
+  .atlas-relay-node {
+    margin-bottom: 12px;
+    opacity: calc(0.28 + var(--p, 1) * 0.72);
+    flex-wrap: wrap;
+  }
+
+  .atlas-relay-link {
+    display: block;
+    width: 2px;
+    height: 32px;
+    margin: 6px 0 6px 26px;
+    background: color-mix(in srgb, var(--text-muted) 65%, transparent);
+    transform-origin: 0 0;
+    scale: 1 var(--p, 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .node-selected-pulse,
+  .sap-flow-line,
+  .tree-canopy-bloom,
+  .tree-branch-sprout,
+  .map-beacon-ring,
+  .hero-tree-sway,
+  .hero-canopy-glow,
+  .atlas-rise,
+  .atlas-mark-in {
+    animation: none;
+  }
+
+  .node-selected-pulse {
+    opacity: 0.35;
+  }
+
+  .tree-link,
+  .tree-node-label,
+  .tree-leaf-interactive,
+  .hero-branch-dim,
+  .hero-branch-active,
+  .atlas-origin-dot,
+  .vernier-thumb,
+  .eclipse-bezel,
+  .eclipse-icon-anim,
+  .compass-rose-spin,
+  .compass-rose-nudge,
+  .atlas-tilt,
+  body {
+    transition: none;
+  }
+}
