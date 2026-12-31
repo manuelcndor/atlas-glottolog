@@ -22,6 +22,7 @@ import {
   getMacroareaName,
   getNodeColor,
 } from '../../lib/theme';
+import { getDisplayName, getShortName } from '../../lib/names';
 import { collectGeoPoints } from '../../lib/treeUtils';
 import type {
   BranchStyle,
@@ -144,6 +145,8 @@ export function CladogramView({
   onSelectNodeById,
 }: TreeCanvasProps) {
   const { lang, t, formatNumber } = useLang();
+  const nameOf = useCallback((node: TreeNode) => getShortName(node, lang), [lang]);
+  const rootName = nameOf(root);
   const [colorMode, setColorMode] = useState<ColorMode>('branch');
   const [branchStyle, setBranchStyle] = useState<BranchStyle>('curved');
   const [cladogramLayout, setCladogramLayout] = useState<CladogramLayoutMode>('tree');
@@ -467,7 +470,7 @@ export function CladogramView({
         return;
       }
 
-      const rootLabelPad = Math.min(220, Math.max(125, estimateTextWidth(root.n, 14) + 38));
+      const rootLabelPad = Math.min(220, Math.max(125, estimateTextWidth(rootName, 14) + 38));
       const rightLabelPad = 270;
       const verticalPad = 48;
 
@@ -492,7 +495,7 @@ export function CladogramView({
 
       applyTransform(zoomIdentity.translate(tx, ty).scale(scale), animate ? 420 : 0);
     },
-    [applyTransform, root.n],
+    [applyTransform, rootName],
   );
 
   const focusNodeById = useCallback(
@@ -654,14 +657,14 @@ export function CladogramView({
     try {
       const title =
         comparison
-          ? `${familyName}: ${comparison.nodeA.n} ↔ ${comparison.nodeB.n}`
-          : root.n;
+          ? `${familyName}: ${nameOf(comparison.nodeA)} ↔ ${nameOf(comparison.nodeB)}`
+          : rootName;
       exportTreeSvg(svgEl, zoomLayerEl, `${root.id}-${lang === 'ru' ? 'kladogramma' : lang === 'en' ? 'cladogram' : 'cladograma'}`, title, isDark);
       onNotify?.(t('Vector SVG downloaded', 'SVG vectorial descargado', 'Векторный SVG скачан'), 'success');
     } catch {
       onNotify?.(t('Could not export SVG file', 'No se pudo exportar el archivo SVG', 'Не удалось экспортировать SVG'), 'info');
     }
-  }, [comparison, familyName, root.id, root.n, isDark, lang, t, onNotify]);
+  }, [comparison, familyName, root.id, rootName, isDark, lang, t, onNotify]);
 
   const handleExportPng = useCallback(async () => {
     const svgEl = svgRef.current;
@@ -670,14 +673,14 @@ export function CladogramView({
     try {
       const title =
         comparison
-          ? `${familyName}: ${comparison.nodeA.n} ↔ ${comparison.nodeB.n}`
-          : root.n;
+          ? `${familyName}: ${nameOf(comparison.nodeA)} ↔ ${nameOf(comparison.nodeB)}`
+          : rootName;
       await exportTreePng(svgEl, zoomLayerEl, `${root.id}-${lang === 'ru' ? 'kladogramma' : lang === 'en' ? 'cladogram' : 'cladograma'}`, title, isDark);
       onNotify?.(t('HD PNG image downloaded', 'Imagen PNG (HD) descargada', 'Изображение PNG (HD) скачано'), 'success');
     } catch {
       onNotify?.(t('Could not export PNG image', 'No se pudo exportar la imagen PNG', 'Не удалось экспортировать PNG'), 'info');
     }
-  }, [comparison, familyName, root.id, root.n, isDark, lang, t, onNotify]);
+  }, [comparison, familyName, root.id, rootName, isDark, lang, t, onNotify]);
 
   const selectedTreeNode = selectedNodeId ? layout.nodeById.get(selectedNodeId)?.data ?? null : null;
   const canFocusSelectedSubtree = Boolean(
@@ -749,7 +752,7 @@ export function CladogramView({
           </span>
 
           <h2 className="font-serif-editorial text-3xl font-medium tracking-tight text-[var(--text-primary)]">
-            {root.n}
+            {rootName}
           </h2>
 
           <div className="font-mono-code mt-2.5 flex flex-wrap items-center justify-center gap-2 text-xs text-[var(--text-secondary)]">
@@ -847,9 +850,9 @@ export function CladogramView({
         className="tree-canvas-svg block h-full w-full cursor-grab active:cursor-grabbing"
         role="img"
         aria-label={t(
-          `Phylogenetic cladogram of ${root.n}`,
-          `Cladograma filogenético de ${root.n}`,
-          `Филогенетическая кладограмма: ${root.n}`,
+          `Phylogenetic cladogram of ${rootName}`,
+          `Cladograma filogenético de ${rootName}`,
+          `Филогенетическая кладограмма: ${rootName}`,
         )}
       >
         <g ref={zoomLayerRef}>
@@ -1002,7 +1005,7 @@ export function CladogramView({
                         : 'var(--accent-lineage)'
                       : baseColor;
 
-              const labelText = truncateLabel(data.n, isCollapsed ? 48 : isExpanded ? 24 : 40);
+              const labelText = truncateLabel(nameOf(data), isCollapsed ? 48 : isExpanded ? 24 : 40);
               const badgeText = isCollapsed ? formatCollapsedBadge(data, showDialects, formatNumber) : '';
               const badgeWidth = badgeText ? estimateTextWidth(badgeText, 10) + 16 : 0;
               const pillOffsetX = 12;
@@ -1037,7 +1040,7 @@ export function CladogramView({
                   role="treeitem"
                   aria-expanded={hasChildren ? isExpanded : undefined}
                   aria-selected={isSelected}
-                  aria-label={`${data.n} (${formatLevelLabel(data.l, isRoot, undefined, lang)})`}
+                  aria-label={`${nameOf(data)} (${formatLevelLabel(data.l, isRoot, undefined, lang)})`}
                 >
                   <g className={isNew ? 'tree-canopy-bloom' : undefined}>
                   {/* Filter match amber halo */}
@@ -1179,7 +1182,7 @@ export function CladogramView({
                       fontWeight={600}
                       fill="var(--text-primary)"
                     >
-                      {truncateLabel(data.n, 36)}
+                      {truncateLabel(nameOf(data), 36)}
                     </text>
                   ) : isExpanded ? (
                     <text
@@ -1199,7 +1202,7 @@ export function CladogramView({
                               : 'var(--text-primary)'
                       }
                     >
-                      <title>{data.n}</title>
+                      <title>{nameOf(data)}</title>
                       {labelText}
                     </text>
                   ) : (
@@ -1229,7 +1232,7 @@ export function CladogramView({
                                 : 'var(--text-primary)'
                       }
                     >
-                      <title>{data.n}</title>
+                      <title>{nameOf(data)}</title>
                       {labelText}
                       {isLanguage && !isCollapsed && data.iso && (
                         <tspan
@@ -1257,9 +1260,9 @@ export function CladogramView({
                       className="cursor-pointer"
                       role="button"
                       aria-label={t(
-                        `Expand ${data.n} (${badgeText})`,
-                        `Expandir ${data.n} (${badgeText})`,
-                        `Раскрыть ${data.n} (${badgeText})`,
+                        `Expand ${nameOf(data)} (${badgeText})`,
+                        `Expandir ${nameOf(data)} (${badgeText})`,
+                        `Раскрыть ${nameOf(data)} (${badgeText})`,
                       )}
                     >
                       <rect
@@ -1323,14 +1326,14 @@ export function CladogramView({
               backgroundColor: 'color-mix(in srgb, var(--bg-panel) 90%, transparent)',
             }}
             title={t(
-              `Focus only the ${selectedTreeNode.n} subtree`,
-              `Enfocar solo el subárbol de ${selectedTreeNode.n}`,
-              `Сфокусироваться только на поддереве ${selectedTreeNode.n}`,
+              `Focus only the ${nameOf(selectedTreeNode)} subtree`,
+              `Enfocar solo el subárbol de ${nameOf(selectedTreeNode)}`,
+              `Сфокусироваться только на поддереве ${nameOf(selectedTreeNode)}`,
             )}
           >
             <Focus className="h-3.5 w-3.5 text-[var(--accent-secondary)]" />
             <span className="max-w-[160px] truncate">
-              {t('Focus', 'Enfocar', 'Фокус:')} {selectedTreeNode.n}
+              {t('Focus', 'Enfocar', 'Фокус:')} {nameOf(selectedTreeNode)}
             </span>
           </button>
         </div>
@@ -1345,7 +1348,7 @@ export function CladogramView({
             selectedPoints={selectedGeoPoints}
             accentColor={activeAccentColor}
             isDark={isDark}
-            focusLabel={selectedNode?.n ?? root.n}
+            focusLabel={selectedNode ? nameOf(selectedNode) : rootName}
             onSelectNodeId={onSelectNodeById}
             onClose={() => setDesktopMapOpen(false)}
           />
@@ -1359,7 +1362,7 @@ export function CladogramView({
             selectedPoints={selectedGeoPoints}
             accentColor={activeAccentColor}
             isDark={isDark}
-            focusLabel={selectedNode?.n ?? root.n}
+            focusLabel={selectedNode ? nameOf(selectedNode) : rootName}
             onSelectNodeId={(id) => {
               onSelectNodeById?.(id);
               setMobileMapOpen(false);
@@ -1382,7 +1385,7 @@ export function CladogramView({
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <div className="font-serif-editorial truncate text-sm font-semibold text-[var(--text-primary)]">
-                {tooltip.node.n}
+                {getDisplayName(tooltip.node, lang)}
               </div>
               {tooltip.node.en && (
                 <div className="truncate text-[11px] text-[var(--text-muted)] italic">

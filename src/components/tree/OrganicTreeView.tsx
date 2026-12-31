@@ -22,6 +22,7 @@ import {
   getMacroareaName,
   getNodeColor,
 } from '../../lib/theme';
+import { getDisplayName, getShortName } from '../../lib/names';
 import { collectGeoPoints } from '../../lib/treeUtils';
 import type {
   ColorMode,
@@ -203,6 +204,8 @@ export function OrganicTreeView({
   selectedNode,
 }: TreeCanvasProps) {
   const { lang, t, formatNumber } = useLang();
+  const nameOf = useCallback((node: TreeNode) => getShortName(node, lang), [lang]);
+  const rootName = nameOf(root);
   const [colorMode, setColorMode] = useState<ColorMode>('branch');
   const [layoutMode, setLayoutMode] = useState<RadialLayoutMode>('tree');
   const [proportionalBranches, setProportionalBranches] = useState(true);
@@ -467,7 +470,7 @@ export function OrganicTreeView({
         hoveredNodeId === node.data.id ||
         comparison?.mrca.id === node.data.id;
       const pos = toXY(node.x, node.y);
-      const text = truncateLabel(node.data.n, 22);
+      const text = truncateLabel(nameOf(node.data), 22);
       const w = estimateTextWidth(text, 10) + 14;
       const h = 18;
       const box = {
@@ -486,7 +489,7 @@ export function OrganicTreeView({
     }
 
     return allowed;
-  }, [layout.nodes, expandedIds, selectedNodeId, hoveredNodeId, comparison, activeLineageIds]);
+  }, [layout.nodes, expandedIds, selectedNodeId, hoveredNodeId, comparison, activeLineageIds, nameOf]);
 
   // Camera fit transform
   const computeFitTransform = useCallback((): ZoomTransform => {
@@ -653,7 +656,7 @@ export function OrganicTreeView({
         svgRef.current,
         zoomLayerRef.current,
         `${familyRootId}-${root.n}-${lang === 'ru' ? 'drevo' : lang === 'en' ? 'tree' : 'arbol'}`,
-        `${familyName} — ${root.n} (${t('Tree', 'Árbol', 'Дерево')})`,
+        `${familyName} — ${rootName} (${t('Tree', 'Árbol', 'Дерево')})`,
         isDark,
       );
       onNotify?.(
@@ -666,7 +669,7 @@ export function OrganicTreeView({
         'info',
       );
     }
-  }, [familyRootId, familyName, root.n, isDark, lang, t, onNotify]);
+  }, [familyRootId, familyName, rootName, isDark, lang, t, onNotify]);
 
   const handleExportPng = useCallback(async () => {
     if (!svgRef.current || !zoomLayerRef.current) return;
@@ -675,7 +678,7 @@ export function OrganicTreeView({
         svgRef.current,
         zoomLayerRef.current,
         `${familyRootId}-${root.n}-${lang === 'ru' ? 'drevo' : lang === 'en' ? 'tree' : 'arbol'}`,
-        `${familyName} — ${root.n} (${t('Tree', 'Árbol', 'Дерево')})`,
+        `${familyName} — ${rootName} (${t('Tree', 'Árbol', 'Дерево')})`,
         isDark,
       );
       onNotify?.(
@@ -688,7 +691,7 @@ export function OrganicTreeView({
         'info',
       );
     }
-  }, [familyRootId, familyName, root.n, isDark, lang, t, onNotify]);
+  }, [familyRootId, familyName, rootName, isDark, lang, t, onNotify]);
 
   const updateTooltipPosition = useCallback((event: React.MouseEvent) => {
     const rect = containerRef.current?.getBoundingClientRect();
@@ -833,7 +836,7 @@ export function OrganicTreeView({
           </span>
 
           <h2 className="font-serif-editorial text-3xl font-medium tracking-tight text-[var(--text-primary)]">
-            {root.n}
+            {rootName}
           </h2>
 
           <div className="font-mono-code mt-2 flex flex-wrap items-center justify-center gap-2 text-xs text-[var(--text-secondary)]">
@@ -863,7 +866,7 @@ export function OrganicTreeView({
                 selectedPoints={selectedGeoPoints}
                 accentColor={nodeColor}
                 isDark={isDark}
-                focusLabel={root.n}
+                focusLabel={rootName}
                 title={t('World location', 'Ubicación en el mundo', 'Положение в мире')}
               />
             </div>
@@ -938,7 +941,7 @@ export function OrganicTreeView({
       : lang === 'en'
         ? `${formatNumber(totalLangs)} ${totalLangs === 1 ? 'language' : 'languages'}`
         : `${formatNumber(totalLangs)} ${totalLangs === 1 ? 'lengua' : 'lenguas'}`;
-  const rootLabelWidth = Math.max(118, estimateTextWidth(truncateLabel(root.n, 28), 14.5) + 34);
+  const rootLabelWidth = Math.max(118, estimateTextWidth(truncateLabel(rootName, 28), 14.5) + 34);
   const ambientGlowColor = isDark ? '#4CD4A0' : '#D99B52';
 
   return (
@@ -957,9 +960,9 @@ export function OrganicTreeView({
         className="tree-canvas-svg block h-full w-full cursor-grab active:cursor-grabbing"
         role="img"
         aria-label={t(
-          `Organic phylogenetic tree of ${root.n}`,
-          `Árbol filogenético orgánico de ${root.n}`,
-          `Органическое филогенетическое древо: ${root.n}`,
+          `Organic phylogenetic tree of ${rootName}`,
+          `Árbol filogenético orgánico de ${rootName}`,
+          `Органическое филогенетическое древо: ${rootName}`,
         )}
       >
         <defs>
@@ -1155,7 +1158,7 @@ export function OrganicTreeView({
 
               const showForkLabel = isExpanded && !isRoot && visibleInternalLabelIds.has(data.id);
               const badgeCount = isCollapsed ? formatCollapsedCount(data, showDialects, formatNumber) : '';
-              const labelText = truncateLabel(data.n, isCollapsed ? 28 : 30);
+              const labelText = truncateLabel(nameOf(data), isCollapsed ? 28 : 30);
               const leafLabelOffset = isCollapsed ? crownR + 10 : isLanguage ? 16 : 10;
 
               return (
@@ -1186,7 +1189,7 @@ export function OrganicTreeView({
                   role="treeitem"
                   aria-expanded={hasChildren ? isExpanded : undefined}
                   aria-selected={isSelected}
-                  aria-label={`${data.n} (${formatLevelLabel(data.l, isRoot, undefined, lang)})`}
+                  aria-label={`${nameOf(data)} (${formatLevelLabel(data.l, isRoot, undefined, lang)})`}
                 >
                   {/* Inner animated wrapper so CSS transform NEVER overrides SVG translate */}
                   <g className={isNew ? 'tree-canopy-bloom' : undefined}>
@@ -1258,7 +1261,7 @@ export function OrganicTreeView({
                             className="font-serif-editorial"
                             fill={rootBadgeColor}
                           >
-                            {truncateLabel(data.n, 28)}
+                            {truncateLabel(nameOf(data), 28)}
                           </text>
                           <text
                             x={0}
@@ -1392,7 +1395,7 @@ export function OrganicTreeView({
                   {showForkLabel && (
                     <g transform="translate(0, -14)" pointerEvents="none">
                       {(() => {
-                        const txt = truncateLabel(data.n, 22);
+                        const txt = truncateLabel(nameOf(data), 22);
                         const pw = estimateTextWidth(txt, 9.8) + 12;
                         return (
                           <>
@@ -1453,7 +1456,7 @@ export function OrganicTreeView({
                                   : 'var(--text-primary)'
                         }
                       >
-                        <title>{data.n}</title>
+                        <title>{nameOf(data)}</title>
                         {labelText}
                       </text>
                     </g>
@@ -1488,7 +1491,7 @@ export function OrganicTreeView({
             selectedPoints={selectedGeoPoints}
             accentColor={activeAccentColor}
             isDark={isDark}
-            focusLabel={selectedNode?.n ?? root.n}
+            focusLabel={selectedNode ? nameOf(selectedNode) : rootName}
             onSelectNodeId={onSelectNodeById}
           />
         </div>
@@ -1502,7 +1505,7 @@ export function OrganicTreeView({
             selectedPoints={selectedGeoPoints}
             accentColor={activeAccentColor}
             isDark={isDark}
-            focusLabel={selectedNode?.n ?? root.n}
+            focusLabel={selectedNode ? nameOf(selectedNode) : rootName}
             onSelectNodeId={(id) => {
               onSelectNodeById?.(id);
               setMobileMapOpen(false);
@@ -1530,7 +1533,7 @@ export function OrganicTreeView({
             />
             <div className="min-w-0 flex-1">
               <div className="font-serif-editorial truncate text-sm font-semibold text-[var(--text-primary)]">
-                {tooltip.node.n}
+                {getDisplayName(tooltip.node, lang)}
               </div>
               {tooltip.node.en && (
                 <div className="truncate text-[11px] text-[var(--text-muted)] italic">

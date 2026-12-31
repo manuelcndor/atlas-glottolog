@@ -33,7 +33,7 @@ interface RelayPreset {
   };
   mrca: {
     code: string;
-    name: string;
+    name: Record<UiLang, string>;
     note: Record<UiLang, string>;
   };
   resultSummary: Record<UiLang, string>;
@@ -71,7 +71,11 @@ const RELAY_PRESETS: RelayPreset[] = [
     },
     mrca: {
       code: 'clas1257',
-      name: 'Classical Indo-European',
+      name: {
+        en: 'Classical Indo-European',
+        es: 'Indoeuropeo clásico',
+        ru: 'Классический индоевропейский',
+      },
       note: {
         en: 'Shared ancestral node joining both branches',
         es: 'Nodo ancestral que une ambas ramas',
@@ -115,7 +119,11 @@ const RELAY_PRESETS: RelayPreset[] = [
     },
     mrca: {
       code: 'clas1257',
-      name: 'Classical Indo-European',
+      name: {
+        en: 'Classical Indo-European',
+        es: 'Indoeuropeo clásico',
+        ru: 'Классический индоевропейский',
+      },
       note: {
         en: 'One shared root uniting Europe and South Asia',
         es: 'Una sola raíz entre Europa y el sur de Asia',
@@ -159,7 +167,11 @@ const RELAY_PRESETS: RelayPreset[] = [
     },
     mrca: {
       code: 'mala1545',
-      name: 'Malayo-Polynesian',
+      name: {
+        en: 'Malayo-Polynesian',
+        es: 'Malayo-polinesio',
+        ru: 'Малайско-полинезийский',
+      },
       note: {
         en: 'Two oceans apart, linked by ancient seafaring',
         es: 'Separadas por dos océanos, unidas por la navegación',
@@ -443,7 +455,7 @@ export function LineageRelaySection({ onStartJourney }: LineageRelaySectionProps
             </span>
             <div className="min-w-0">
               <div className="truncate text-sm font-semibold text-[#d97706] dark:text-[#f5c76e]">
-                {preset.mrca.name}
+                {preset.mrca.name[lang]}
               </div>
               <p className="font-mono-code truncate text-[10.5px] text-[var(--text-secondary)]">
                 {preset.mrca.code} · {preset.mrca.note[lang]}

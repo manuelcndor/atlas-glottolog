@@ -1,4 +1,4 @@
-import type { TreeNode } from '../types/glottolog';
+import type { RootSummary, TreeNode } from '../types/glottolog';
 import type { UiLang } from './i18n';
 import { RUSSIAN_ALIASES } from './russianAliases';
 
@@ -34,10 +34,20 @@ function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** Localized name of a node, or null when only Glottolog's English name is known. */
-export function getLocalizedName(node: TreeNode, lang: UiLang): string | null {
-  if (lang === 'en') return null;
-  if (lang === 'es' && node.es) return node.es;
+/** What is needed to name a languoid: tree nodes have it, and so do search results and roots. */
+export type NamedNode = Pick<TreeNode, 'id' | 'n' | 'l' | 'iso' | 'es'>;
+
+export function rootAsNode(root: RootSummary): NamedNode {
+  return {
+    id: root.id,
+    n: root.name,
+    l: root.kind === 'isolate' ? 'l' : 'f',
+    iso: root.iso ?? undefined,
+    es: root.es,
+  };
+}
+
+function findLocalizedName(node: NamedNode, lang: UiLang): string | null {
   if (lang === 'ru') {
     const alias = RUSSIAN_ALIASES[node.id]?.split(',')[0]?.trim();
     if (alias) return alias;
@@ -51,6 +61,28 @@ export function getLocalizedName(node: TreeNode, lang: UiLang): string | null {
   return localized ? capitalize(localized) : null;
 }
 
-export function getDisplayName(node: TreeNode, lang: UiLang): string {
+// Trees redraw thousands of labels at a time and a name never changes
+const localizedNames: Record<'es' | 'ru', Map<string, string | null>> = {
+  es: new Map(),
+  ru: new Map(),
+};
+
+/** Localized name of a node, or null when only Glottolog's English name is known. */
+export function getLocalizedName(node: NamedNode, lang: UiLang): string | null {
+  if (lang === 'en') return null;
+  if (lang === 'es' && node.es) return node.es;
+  const known = localizedNames[lang].get(node.id);
+  if (known !== undefined) return known;
+  const name = findLocalizedName(node, lang);
+  localizedNames[lang].set(node.id, name);
+  return name;
+}
+
+export function getDisplayName(node: NamedNode, lang: UiLang): string {
   return getLocalizedName(node, lang) ?? node.n;
+}
+
+/** Label for tight spots: "Romances" where the full name reads "Lenguas romances". */
+export function getShortName(node: NamedNode, lang: UiLang): string {
+  return capitalize(getDisplayName(node, lang).replace(/^Lenguas (?!de |artificiales|mixtas)/, ''));
 }

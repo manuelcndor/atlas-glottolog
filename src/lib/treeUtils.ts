@@ -1,3 +1,4 @@
+import { getLocalizedName, type NamedNode } from './names';
 import { RUSSIAN_ALIASES } from './russianAliases';
 import { formatCountryName } from './theme';
 import type {
@@ -20,6 +21,8 @@ export interface SearchResult {
   macroarea: string;
   alt: string;
   score: number;
+  node: NamedNode;
+  rootNode: NamedNode;
 }
 
 export interface SearchOptions {
@@ -283,6 +286,8 @@ interface NormalizedIndexItem {
   altNorm: string;
   altTokens: string[];
   haystack: string;
+  node: NamedNode;
+  rootNode: NamedNode;
 }
 
 const normalizedIndexCache = new WeakMap<SearchIndexFile, NormalizedIndexItem[]>();
@@ -291,10 +296,19 @@ function getNormalizedItems(index: SearchIndexFile): NormalizedIndexItem[] {
   const cached = normalizedIndexCache.get(index);
   if (cached) return cached;
 
+  const nodes = new Map<string, NamedNode>(
+    index.items.map(([id, n, l, , iso, , , es]) => [id, { id, n, l, iso: iso || undefined, es }]),
+  );
+
   const normalized: NormalizedIndexItem[] = index.items.map((item) => {
     const [id, name, level, rootId, iso, macroIdx, alt] = item;
+    const node = nodes.get(id)!;
     const ruAlias = RUSSIAN_ALIASES[id] ?? '';
-    const combinedAlt = [alt, ruAlias].filter(Boolean).join(', ');
+    // Any name shown on screen must also be found by typing it
+    const shownNames = [getLocalizedName(node, 'es'), getLocalizedName(node, 'ru')].filter(
+      (shown): shown is string => Boolean(shown) && !alt.includes(shown!) && !ruAlias.includes(shown!),
+    );
+    const combinedAlt = [alt, ruAlias, ...shownNames].filter(Boolean).join(', ');
     const idNorm = normalizeSearch(id);
     const nameNorm = normalizeSearch(name);
     const isoNorm = normalizeSearch(iso);
@@ -325,6 +339,8 @@ function getNormalizedItems(index: SearchIndexFile): NormalizedIndexItem[] {
       altNorm,
       altTokens,
       haystack: `${nameNorm} ${altNorm} ${idNorm} ${isoNorm}`,
+      node,
+      rootNode: nodes.get(rootId) ?? { id: rootId, n: rootName, l: 'f' },
     };
   });
 
@@ -420,6 +436,8 @@ export function searchLanguoids(
       macroarea: item.macroarea,
       alt: item.alt,
       score,
+      node: item.node,
+      rootNode: item.rootNode,
     });
   }
 
@@ -545,7 +563,9 @@ export function findMatchingNodesInTree(
     let ok = matchesAesFilter(node, aesFilter);
 
     if (ok && q) {
-      const nameMatch = normalizeSearch(node.n).includes(q);
+      const nameMatch = [node.n, getLocalizedName(node, 'es'), getLocalizedName(node, 'ru')].some(
+        (name) => name && normalizeSearch(name).includes(q),
+      );
       const idMatch = normalizeSearch(node.id).includes(q);
       const isoMatch = node.iso ? normalizeSearch(node.iso).includes(q) : false;
       const countryMatch =
@@ -591,7 +611,7 @@ export function expandPathsToNodes(
 
 export interface GeoPoint {
   id: string;
-  name: string;
+  node: NamedNode;
   lat: number;
   lon: number;
   level: ShortLevel;
@@ -616,7 +636,7 @@ export function collectGeoPoints(
     ) {
       const pt: GeoPoint = {
         id: node.id,
-        name: node.n,
+        node,
         lat: node.lat,
         lon: node.lon,
         level: node.l,

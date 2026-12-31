@@ -50,6 +50,7 @@ import {
   getAncestorPath,
   type SearchResult,
 } from './lib/treeUtils';
+import { getDisplayName } from './lib/names';
 import type {
   AesFilterMode,
   AppView,
@@ -974,21 +975,16 @@ export function App() {
       // Kinship comparison mode (MRCA)
       if (searchMode === 'compare' && compareSourceNode && filteredFullTree && rawTreeFamilyId) {
         const sourceId = compareSourceNode.id;
-        const sourceName = compareSourceNode.n;
         setSearchMode('navigate');
         setCompareSourceNode(null);
 
         if (result.rootId !== rawTreeFamilyId) {
           setCompareNodeId(null);
           setCrossFamilyComparison({
-            nodeAName: sourceName,
-            nodeAId: sourceId,
-            familyAId: rawTreeFamilyId,
-            familyAName: filteredFullTree.n,
-            nodeBName: result.name,
-            nodeBId: result.id,
-            familyBId: result.rootId,
-            familyBName: result.rootName,
+            nodeA: compareSourceNode,
+            familyA: filteredFullTree,
+            nodeB: result.node,
+            familyB: result.rootNode,
           });
           return;
         }
@@ -1333,12 +1329,12 @@ export function App() {
           <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
             <span className="inline-flex items-center gap-1.5 font-medium text-[var(--text-primary)]">
               <span className="h-2 w-2 rounded-full bg-[var(--accent-lineage)]" aria-hidden="true" />
-              <span className="truncate">{comparison.nodeA.n}</span>
+              <span className="truncate">{getDisplayName(comparison.nodeA, lang)}</span>
             </span>
             <GitCompareArrows className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
             <span className="inline-flex items-center gap-1.5 font-medium text-[var(--text-primary)]">
               <span className="h-2 w-2 rounded-full bg-[var(--accent-secondary)]" aria-hidden="true" />
-              <span className="truncate">{comparison.nodeB.n}</span>
+              <span className="truncate">{getDisplayName(comparison.nodeB, lang)}</span>
             </span>
             <span className="hidden text-[var(--border-color)] sm:inline">|</span>
             <button
@@ -1353,7 +1349,7 @@ export function App() {
             >
               <span>{t('Common ancestor:', 'Ancestro común:', 'Общий предок:')}</span>
               <strong className="font-semibold text-[#D97706] dark:text-[#F59E0B]">
-                {comparison.mrca.n}
+                {getDisplayName(comparison.mrca, lang)}
               </strong>
             </button>
             <span className="font-mono-code hidden text-[11px] text-[var(--text-muted)] md:inline">
@@ -1406,9 +1402,10 @@ export function App() {
                 'В Glottolog 5.4 нет доказанного родства:',
               )}
             </strong>{' '}
-            {crossFamilyComparison.nodeAName} ({crossFamilyComparison.familyAName}){' '}
-            {t('and', 'y', 'и')} {crossFamilyComparison.nodeBName} (
-            {crossFamilyComparison.familyBName}){' '}
+            {getDisplayName(crossFamilyComparison.nodeA, lang)} (
+            {getDisplayName(crossFamilyComparison.familyA, lang)}){' '}
+            {t('and', 'y', 'и')} {getDisplayName(crossFamilyComparison.nodeB, lang)} (
+            {getDisplayName(crossFamilyComparison.familyB, lang)}){' '}
             {t(
               'belong to independent families.',
               'pertenecen a familias independientes.',
@@ -1420,15 +1417,15 @@ export function App() {
               type="button"
               onClick={() =>
                 openFamily(
-                  crossFamilyComparison.familyBId,
+                  crossFamilyComparison.familyB.id,
                   activeView === 'organic' || activeView === 'radial' || activeView === 'cladogram' ? activeView : 'tree3d',
-                  { nodeId: crossFamilyComparison.nodeBId, focusCamera: true },
+                  { nodeId: crossFamilyComparison.nodeB.id, focusCamera: true },
                 )
               }
               className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border border-[var(--accent-secondary)]/45 bg-[var(--bg-panel)] px-2 text-[11px] font-medium text-[var(--accent-secondary)] hover:bg-[var(--accent-secondary)] hover:text-white"
             >
               <span>
-                {t('Open', 'Abrir', 'Открыть')} {crossFamilyComparison.nodeBName}
+                {t('Open', 'Abrir', 'Открыть')} {getDisplayName(crossFamilyComparison.nodeB, lang)}
               </span>
             </button>
             <button
@@ -1585,7 +1582,7 @@ export function App() {
     const treeProps = {
       root: activeTreeRoot,
       familyRootId: filteredFullTree.id,
-      familyName: filteredFullTree.n,
+      familyName: getDisplayName(filteredFullTree, lang),
       selectedNodeId: selectedNode.id,
       highlightedPathIds,
       expandedIds,
@@ -1621,7 +1618,7 @@ export function App() {
         <LineageBreadcrumbs
           roots={overview?.roots ?? []}
           familyRootId={filteredFullTree.id}
-          familyRootName={filteredFullTree.n}
+          familyRootName={getDisplayName(filteredFullTree, lang)}
           focusedSubtreeNode={focusedSubtreeNode}
           lineagePath={fullLineagePath}
           selectedNodeId={selectedNode.id}
@@ -1712,7 +1709,7 @@ export function App() {
                     aria-hidden="true"
                   />
                   <span className="max-w-[132px] truncate text-xs font-medium text-[var(--text-primary)] sm:max-w-[220px]">
-                    {selectedNode.n}
+                    {getDisplayName(selectedNode, lang)}
                   </span>
                   <span className="font-mono-code shrink-0 text-[10px] text-[var(--text-muted)] uppercase">
                     {selectedNode.iso ?? selectedNode.id}
@@ -1869,7 +1866,7 @@ export function App() {
       <GlobalSearch
         isOpen={searchOpen}
         mode={searchMode}
-        compareSourceName={compareSourceNode?.n ?? null}
+        compareSourceName={compareSourceNode ? getDisplayName(compareSourceNode, lang) : null}
         showDialects={showDialects}
         showSpecial={showSpecial}
         isDark={isDark}
