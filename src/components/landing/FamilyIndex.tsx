@@ -75,8 +75,8 @@ export function FamilyIndex({
           <h2 className="font-serif-editorial text-3xl leading-tight font-medium tracking-[-0.025em] text-balance text-[var(--text-primary)] sm:text-[2.35rem]">
             {t(
               `Six families hold ${share}% of all languages`,
-              `Seis familias reúnen el ${share} % de las lenguas`,
-              `В шести семьях — ${share} % всех языков`,
+              `Seis familias reúnen el ${share}% de las lenguas`,
+              `В шести семьях — ${share}% всех языков`,
             )}
           </h2>
           <p className="mt-3 max-w-md text-base leading-relaxed text-[var(--text-secondary)]">
@@ -189,7 +189,7 @@ function FamilyList({
     [roots, showSpecial, lang],
   );
 
-  const visible = useMemo(() => {
+  const rows = useMemo(() => {
     const q = normalizeSearch(query);
     const value: Record<Exclude<SortOption, 'alpha'>, (root: RootSummary) => number> = {
       languages: (root) => root.languageCount,
@@ -204,22 +204,14 @@ function FamilyList({
           (macroarea === 'all' || root.macroarea === macroarea) &&
           text.includes(q),
       )
-      .sort(
-        (a, b) =>
-          (sortBy === 'alpha' ? 0 : value[sortBy](b.root) - value[sortBy](a.root)) ||
-          b.root.languageCount - a.root.languageCount ||
-          a.name.localeCompare(b.name, lang),
+      .sort((a, b) =>
+        sortBy === 'alpha'
+          ? a.name.localeCompare(b.name, lang)
+          : value[sortBy](b.root) - value[sortBy](a.root) ||
+            b.root.languageCount - a.root.languageCount ||
+            a.name.localeCompare(b.name, lang),
       );
   }, [entries, query, kind, macroarea, sortBy, lang]);
-
-  // Alphabetical order ignores size altogether
-  const rows = useMemo(
-    () =>
-      sortBy === 'alpha'
-        ? [...visible].sort((a, b) => a.name.localeCompare(b.name, lang))
-        : visible,
-    [visible, sortBy, lang],
-  );
 
   const describe = (root: RootSummary): string => {
     if (sortBy === 'speakers') {
@@ -278,6 +270,8 @@ function FamilyList({
             aria-hidden="true"
           />
           <input
+            id="family-index-search"
+            name="family-search"
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -311,6 +305,8 @@ function FamilyList({
           </div>
           <div className="flex w-full gap-2 sm:w-auto">
             <select
+              id="family-index-region"
+              name="family-region"
               value={macroarea}
               onChange={(event) => setMacroarea(event.target.value)}
               aria-label={t('Region', 'Región', 'Регион')}
@@ -324,6 +320,8 @@ function FamilyList({
               ))}
             </select>
             <select
+              id="family-index-sort"
+              name="family-sort"
               value={sortBy}
               onChange={(event) => setSortBy(event.target.value as SortOption)}
               aria-label={t('Order', 'Orden', 'Порядок')}

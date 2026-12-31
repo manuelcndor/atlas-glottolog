@@ -154,9 +154,7 @@ export function InspectorPanel({
   const macroColor = getMacroareaColor(node.m, isDark);
   const mapAccentColor = accentColor ?? (node.l === 'f' ? '#2563A6' : '#C04A2E');
   const familyGeoPoints = familyRoot ? collectGeoPoints(familyRoot, 220, node.id) : [];
-  const selectedGeoPoints = collectGeoPoints(node, 100, node.id).map((pt) =>
-    pt.id === node.id ? { ...pt, name: displayName } : pt,
-  );
+  const selectedGeoPoints = collectGeoPoints(node, 100, node.id);
   const hasVisibleChildren = Boolean(node.ch && node.ch.length > 0);
   const canFocusSubtree =
     node.l === 'f' && hasVisibleChildren && node.id !== activeTreeRootId;
@@ -657,6 +655,7 @@ export function InspectorPanel({
                 {lineagePath.map((ancestor, idx) => {
                   const isCurrent = ancestor.id === node.id;
                   const isLast = idx === lineagePath.length - 1;
+                  const ancestorName = getDisplayName(ancestor, lang);
                   return (
                     <li key={ancestor.id} className="relative">
                       {!isLast && (
@@ -684,8 +683,8 @@ export function InspectorPanel({
                           }`}
                           aria-hidden="true"
                         />
-                        <span className="min-w-0 flex-1 truncate" title={ancestor.n}>
-                          {getDisplayName(ancestor, lang)}
+                        <span className="min-w-0 flex-1 truncate" title={ancestorName}>
+                          {ancestorName}
                         </span>
                         {!isCurrent && (
                           <ChevronRight className="h-3 w-3 shrink-0 text-[var(--text-muted)] opacity-0 transition-opacity group-hover:opacity-100" />

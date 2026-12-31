@@ -403,6 +403,7 @@ export function App() {
       }
 
       if (searchOpen) return;
+      if (document.querySelector('dialog[open]')) return;
 
       const target = event.target as HTMLElement | null;
       const isEditingText =

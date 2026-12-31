@@ -1931,7 +1931,7 @@ export function Tree3DView({
         'info',
       );
     }
-  }, [familyRootId, familyName, rootName, isDark, t, onNotify]);
+  }, [familyRootId, familyName, root.n, rootName, isDark, t, onNotify]);
 
   const selectedTreeNode = selectedNodeId ? layout.nodeById.get(selectedNodeId)?.node ?? null : null;
   const canFocusSelectedSubtree = Boolean(

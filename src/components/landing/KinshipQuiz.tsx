@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, RotateCcw, X } from 'lucide-react';
 import { useLang } from '../../lib/i18n';
 import {
+  advanceQuizSeen,
   dealQuizRound,
   QUIZ_FAMILIES,
   type QuizLanguage,
@@ -20,7 +21,7 @@ interface Game {
 
 const newGame = (seen: string[]): Game => {
   const pairs = dealQuizRound(seen);
-  return { pairs, answers: [], index: 0, seen: [...seen, ...pairs.map((item) => item.id)] };
+  return { pairs, answers: [], index: 0, seen: advanceQuizSeen(seen, pairs) };
 };
 
 // Opening the 3D tree unmounts the landing page; this keeps the round for the way back

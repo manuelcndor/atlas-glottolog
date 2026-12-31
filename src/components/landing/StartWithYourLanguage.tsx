@@ -65,7 +65,12 @@ export function StartWithYourLanguage({ kindOf, onOpen, onOpenSearch }: StartWit
     } catch {
       // Without a time zone the list falls back to world languages
     }
-    return suggestStartLanguages(lang, navigator.languages ?? [navigator.language], timeZone);
+    const browserLangs = navigator.languages?.length
+      ? navigator.languages
+      : navigator.language
+        ? [navigator.language]
+        : [];
+    return suggestStartLanguages(lang, browserLangs, timeZone);
   }, [lang]);
 
   useEffect(() => () => void (requestRef.current += 1), []);

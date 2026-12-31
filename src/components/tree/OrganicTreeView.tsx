@@ -669,7 +669,7 @@ export function OrganicTreeView({
         'info',
       );
     }
-  }, [familyRootId, familyName, rootName, isDark, lang, t, onNotify]);
+  }, [familyRootId, familyName, root.n, rootName, isDark, lang, t, onNotify]);
 
   const handleExportPng = useCallback(async () => {
     if (!svgRef.current || !zoomLayerRef.current) return;
@@ -691,7 +691,7 @@ export function OrganicTreeView({
         'info',
       );
     }
-  }, [familyRootId, familyName, rootName, isDark, lang, t, onNotify]);
+  }, [familyRootId, familyName, root.n, rootName, isDark, lang, t, onNotify]);
 
   const updateTooltipPosition = useCallback((event: React.MouseEvent) => {
     const rect = containerRef.current?.getBoundingClientRect();

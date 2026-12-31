@@ -562,6 +562,7 @@ export function PanoramaView({
     treemapLimit,
     treemapMetric,
     lang,
+    nameOf,
   ]);
 
   const treemapTotalLanguages = useMemo(() => {
@@ -601,7 +602,7 @@ export function PanoramaView({
     return t(
       `${words} speakers`,
       // "468 millones de hablantes", but "5,000 hablantes"
-      `${words}${count >= 1_000_000 ? ' de' : ''} hablantes`,
+      `${words}${/mill[oó]n/i.test(words) ? ' de' : ''} hablantes`,
       `${words} носителей`,
     );
   };

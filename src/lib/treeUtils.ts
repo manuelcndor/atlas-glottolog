@@ -305,9 +305,26 @@ function getNormalizedItems(index: SearchIndexFile): NormalizedIndexItem[] {
     const node = nodes.get(id)!;
     const ruAlias = RUSSIAN_ALIASES[id] ?? '';
     // Any name shown on screen must also be found by typing it
-    const shownNames = [getLocalizedName(node, 'es'), getLocalizedName(node, 'ru')].filter(
-      (shown): shown is string => Boolean(shown) && !alt.includes(shown!) && !ruAlias.includes(shown!),
+    const localizedCandidates = [getLocalizedName(node, 'es'), getLocalizedName(node, 'ru')].filter(
+      (shown): shown is string => Boolean(shown),
     );
+    let shownNames: string[] = [];
+    if (localizedCandidates.length > 0) {
+      const existingTokens = new Set(
+        [alt, ruAlias]
+          .filter(Boolean)
+          .join(', ')
+          .split(/[|,;/]+|\s{2,}/)
+          .map((token) => normalizeSearch(token))
+          .filter(Boolean),
+      );
+      shownNames = localizedCandidates.filter((shown) => {
+        const shownNorm = normalizeSearch(shown);
+        if (!shownNorm || existingTokens.has(shownNorm)) return false;
+        existingTokens.add(shownNorm);
+        return true;
+      });
+    }
     const combinedAlt = [alt, ruAlias, ...shownNames].filter(Boolean).join(', ');
     const idNorm = normalizeSearch(id);
     const nameNorm = normalizeSearch(name);

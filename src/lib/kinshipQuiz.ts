@@ -258,15 +258,26 @@ function shuffle<T>(items: T[]): T[] {
   return result;
 }
 
-/** A mixed round that leaves the pairs in `seen` for last. */
+/** A mixed round that leaves pairs in `seen` (and especially the latest round) for last. */
 export function dealQuizRound(seen: readonly string[]): QuizPair[] {
+  const seenSet = new Set(seen);
+  const recentSet = new Set(seen.slice(-QUIZ_LENGTH));
   const draw = (related: boolean, count: number) => {
     const pool = shuffle(QUIZ_PAIRS.filter((item) => Boolean(item.shared) === related));
-    const fresh = pool.filter((item) => !seen.includes(item.id));
-    const repeated = pool.filter((item) => seen.includes(item.id));
-    return [...fresh, ...repeated].slice(0, count);
+    const fresh = pool.filter((item) => !seenSet.has(item.id));
+    const olderRepeated = pool.filter((item) => seenSet.has(item.id) && !recentSet.has(item.id));
+    const recentRepeated = pool.filter((item) => recentSet.has(item.id));
+    return [...fresh, ...olderRepeated, ...recentRepeated].slice(0, count);
   };
   // Two to four of each kind, so counting the answers so far does not give away the last ones
   const relatedCount = 2 + Math.floor(Math.random() * 3);
   return shuffle([...draw(true, relatedCount), ...draw(false, QUIZ_LENGTH - relatedCount)]);
+}
+
+/** Keeps the latest round last and resets the cycle once all pairs have been seen. */
+export function advanceQuizSeen(seen: readonly string[], round: readonly QuizPair[]): string[] {
+  const roundIds = round.map((item) => item.id);
+  const roundSet = new Set(roundIds);
+  const merged = [...seen.filter((id) => !roundSet.has(id)), ...roundIds];
+  return merged.length >= QUIZ_PAIRS.length ? roundIds : merged;
 }

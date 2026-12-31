@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { pluralRu, useLang, type UiLang } from '../lib/i18n';
 import { getDisplayName, getShortName, rootAsNode } from '../lib/names';
+import { RUSSIAN_ALIASES } from '../lib/russianAliases';
 import { getMacroareaColor } from '../lib/theme';
 import { normalizeSearch } from '../lib/treeUtils';
 import type { AesFilterMode, RootSummary, TreeNode } from '../types/glottolog';
@@ -170,9 +171,14 @@ export function LineageBreadcrumbs({
         return false;
       }
       if (!q) return true;
+      const rootNode = rootAsNode(r);
+      const ruAlias = RUSSIAN_ALIASES[r.id];
       return (
         normalizeSearch(r.name).includes(q) ||
-        normalizeSearch(getDisplayName(rootAsNode(r), lang)).includes(q) ||
+        normalizeSearch(getDisplayName(rootNode, 'es')).includes(q) ||
+        normalizeSearch(getDisplayName(rootNode, 'ru')).includes(q) ||
+        (ruAlias ? normalizeSearch(ruAlias).includes(q) : false) ||
+        (r.endonym ? normalizeSearch(r.endonym).includes(q) : false) ||
         normalizeSearch(r.id).includes(q) ||
         (r.iso ? normalizeSearch(r.iso).includes(q) : false)
       );
