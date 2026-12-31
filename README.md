@@ -21,6 +21,7 @@ Interactive 3D and 2D phylogenetic language tree atlas built from **Glottolog 5.
   - Complete World Directory searchable by English/Spanish/Russian names, native endonyms, ISO 639-3, and Glottocode, sortable by languages, speakers, depth, subfamilies, or alphabetically.
 - **Inspector & Global Search:** Detailed specimen panel with copyable Glottocode / ISO 639-3, L1+L2 speaker counts (with family coverage notes), AES vitality (1–6), Glottolog MED documentation depth (1–5), embedded world mini-map, writing systems, official status, full ancestral lineage, and direct links to Glottolog.org and Wikidata.
 - **Localization & Theme:** English (default), Spanish, and Russian (`PolyglotVernier`); uniform Obsidian Dark default with full-site Warm Archival Parchment toggle (`CelestialEclipseDial`).
+- **Are they related? (`landing/KinshipQuiz`):** six-pair guessing game on the landing page; each answer draws the shared trunk or the separate roots and explains why (`kinshipQuiz.ts`).
 
 ## Quick Start
 

@@ -45,6 +45,7 @@ import {
   FloatingScriptTiles,
   MobileScriptSealsRow,
 } from './landing/FloatingScriptTiles';
+import { KinshipQuiz } from './landing/KinshipQuiz';
 import { LineageRelaySection } from './landing/LineageRelaySection';
 import { WORLD_LAND_PATHS, projectWorldPoint } from './WorldMiniMap';
 
@@ -1403,6 +1404,8 @@ export function PanoramaView({
 
       {/* ACT 3 — Scroll-Driven Sticky Phylogenetic Relay + Interactive PromptBox */}
       <LineageRelaySection onStartJourney={onStartJourney} />
+
+      <KinshipQuiz onStartJourney={onStartJourney} />
 
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
         {/* ACT 4 — Interactive Global Origins Atlas (World Map | Size Treemap) */}
