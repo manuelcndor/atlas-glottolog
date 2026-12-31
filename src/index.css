@@ -492,6 +492,9 @@ body > .atlas-logo-layer .atlas-float-mark {
   right: auto !important;
   bottom: auto !important;
   rotate: 0deg !important;
+  /* `scale` would also multiply the page offset in `transform`, throwing the tile off the pointer */
+  scale: none !important;
+  transition: none;
   pointer-events: auto;
   cursor: grab;
   will-change: transform;
@@ -507,6 +510,13 @@ body > .atlas-logo-layer .atlas-float-mark:active {
 body > .atlas-logo-layer .atlas-float-card {
   animation: none;
   rotate: none;
+  transition: scale 150ms ease;
+}
+
+@media (hover: hover) {
+  body > .atlas-logo-layer .atlas-float-mark:hover .atlas-float-card {
+    scale: 1.05;
+  }
 }
 
 .atlas-logo-layer svg {
