@@ -199,7 +199,7 @@ export function startScriptTilePhysics({
     shelf = {
       left: Math.max(24, landingRect.left + sx - 40),
       right: Math.min(pageWidth - 24, landingRect.right + sx + 40),
-      bottom: landingRect.bottom + sy + 420,
+      bottom: landingRect.bottom + sy + 6,
     };
     carryEnd = landingRect.bottom + sy + 120;
 
@@ -219,7 +219,7 @@ export function startScriptTilePhysics({
     });
     Composite.add(engine.world, [floor, wallLeft, wallRight]);
 
-    // 2. Per-letter ink collision ledges inside Act 2 monumental heading
+    // 2. Per-letter ink collision ledges inside the landing headline
     const inkBoxes = measureInkBoxes(landingEl);
     for (const box of inkBoxes) {
       const ledge = Bodies.rectangle(
@@ -241,9 +241,7 @@ export function startScriptTilePhysics({
     }
 
     // 3. Register .atlas-tilt elements as damped hanging pendulums
-    const tiltEls = Array.from(scopeEl.querySelectorAll<HTMLElement>('.atlas-tilt')).filter(
-      (el) => !el.closest('.atlas-relay-sticky'),
-    );
+    const tiltEls = Array.from(scopeEl.querySelectorAll<HTMLElement>('.atlas-tilt'));
     for (const el of tiltEls) {
       const rect = el.getBoundingClientRect();
       if (rect.width < 50 || rect.height < 40) continue;

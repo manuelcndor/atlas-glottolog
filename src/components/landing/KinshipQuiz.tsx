@@ -150,7 +150,7 @@ export function KinshipQuiz({ onStartJourney }: { onStartJourney: (journey: Pano
     <section
       ref={sectionRef}
       aria-labelledby="kinship-quiz-title"
-      className="scroll-mt-14 border-b border-[var(--border-color)] bg-[var(--bg-canvas)] py-14 sm:py-20"
+      className="scroll-mt-14 bg-[var(--bg-canvas)] py-14 sm:py-20"
     >
       <div className="mx-auto max-w-3xl px-4 sm:px-6">
         <div className="text-center">
@@ -208,7 +208,8 @@ export function KinshipQuiz({ onStartJourney }: { onStartJourney: (journey: Pano
               </div>
               <RootsDiagram key={item.id} item={item} revealed={revealed} />
 
-              <div className="mt-4 min-h-[17rem] sm:min-h-[12.5rem]">
+              {/* Compact until the first answer; after that it keeps its height between pairs */}
+              <div className={`mt-4 ${answers.length > 0 ? 'min-h-[17rem] sm:min-h-[12.5rem]' : ''}`}>
                 {!revealed && (
                   <div className="mx-auto flex max-w-md gap-3">
                     <button ref={firstAnswerRef} type="button" onClick={() => answer(true)} className={answerClass}>
