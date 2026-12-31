@@ -172,7 +172,7 @@ export function HeaderBar({
             <span className="hidden sm:inline 2xl:hidden">
               {t('Search…', 'Buscar…', 'Поиск…')}
             </span>
-            <kbd className="font-mono-code hidden rounded border border-[var(--border-color)] bg-[var(--bg-panel)] px-1.5 py-0.5 text-[10px] leading-none font-medium text-[var(--text-muted)] sm:inline-flex">
+            <kbd className="font-mono-code hidden rounded border border-[var(--border-color)] bg-[var(--bg-panel)] px-1.5 py-0.5 text-[10px] leading-none font-medium text-[var(--text-muted)] sm:inline-flex lg:max-[1180px]:hidden">
               {isMac ? '⌘K' : 'Ctrl K'}
             </kbd>
           </button>
@@ -202,7 +202,8 @@ export function HeaderBar({
               )}
             >
               <Layers className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
-              <span>{t('Layers', 'Capas', 'Слои')}</span>
+              {/* From lg to 1180px everything shares one row, so the least needed labels give way */}
+              <span className="lg:max-[1180px]:sr-only">{t('Layers', 'Capas', 'Слои')}</span>
               {/* Physical dual indicator pips */}
               <span className="ml-0.5 flex items-center gap-1" aria-hidden="true">
                 <span
@@ -338,7 +339,7 @@ export function HeaderBar({
         <div className="flex w-full items-center justify-center lg:order-2 lg:h-full lg:w-auto">
           <nav
             aria-label={t('Atlas views', 'Vistas del atlas', 'Представления атласа')}
-            className="flex w-full items-center justify-between border-t border-[var(--border-color)]/60 lg:h-full lg:w-auto lg:gap-0.5 lg:border-t-0"
+            className="flex w-full items-center justify-between border-t border-[var(--border-color)]/60 lg:h-full lg:w-auto lg:gap-0.5 lg:max-[1180px]:gap-0 lg:border-t-0"
           >
             {VIEW_OPTIONS.map((option) => {
               const isActive = activeView === option.id;
@@ -349,7 +350,7 @@ export function HeaderBar({
                   type="button"
                   onClick={() => onSelectView(option.id)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`relative flex flex-1 cursor-pointer items-center justify-center gap-1 px-1.5 py-2 text-center text-[11.5px] whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent-secondary)] sm:px-2.5 sm:text-xs lg:h-full lg:flex-none lg:py-0 ${
+                  className={`relative flex flex-1 cursor-pointer items-center justify-center gap-1 px-1.5 py-2 text-center text-[11.5px] whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent-secondary)] sm:px-2.5 sm:text-xs lg:h-full lg:flex-none lg:py-0 lg:max-[1180px]:px-1.5 ${
                     isActive
                       ? 'font-semibold text-[var(--text-primary)]'
                       : 'font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
