@@ -98,6 +98,7 @@ const NON_LANGUAGE_ROOT_IDS = new Set([
 //   to:   member that CLDR treats as the default for the macrolanguage code
 //   mode: 'remainder' -> macrolanguage figure minus the other members' own figures
 //         'value'     -> the figure already describes this member, not the whole group
+//   replaces: own figure of `to` that is overridden because it contradicts the group total
 //   drop: members whose own figure is a copied or impossible group total
 const MACRO_SPEAKER_RULES = [
   { macro: 'zh', to: 'cmn', mode: 'remainder' }, // Mandarin repeats the whole Chinese total
@@ -108,6 +109,8 @@ const MACRO_SPEAKER_RULES = [
   { macro: 'et', to: 'ekk', mode: 'remainder' },
   { macro: 'om', to: 'gaz', mode: 'remainder' },
   { macro: 'ps', to: 'pbu', mode: 'remainder' },
+  // Iranian Persian (12M) + Dari (9.6M) leave 60M of the Persian total (82M) unassigned
+  { macro: 'fa', to: 'pes', mode: 'remainder', replaces: 12_000_000 },
   { macro: 'ku', to: 'kmr', mode: 'value' }, // LinguaMeta names this row "Kurmanji Kurdish"
   { macro: 'ms', to: 'zsm', mode: 'value' }, // 34M cannot include Indonesian (171M), formally a member
 ];
@@ -783,9 +786,10 @@ function reconcileMacrolanguages(lmByBcp) {
 
     const member = get(rule.to);
     assert.ok(members.includes(member), `${rule.to} is not a member of ${rule.macro}`);
+    const expected = rule.replaces ? [rule.replaces] : [null, macro.speakers];
     assert.ok(
-      member.speakers == null || member.speakers === macro.speakers,
-      `${rule.to} now has its own figure (${member.speakers}); review its rule`
+      expected.includes(member.speakers),
+      `Own figure of ${rule.to} changed (${member.speakers}); review its rule`
     );
     const others = sumSpeakers(members.filter((m) => m !== member));
     const next = rule.mode === 'value' ? macro.speakers : macro.speakers - others;

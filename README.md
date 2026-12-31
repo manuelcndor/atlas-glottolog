@@ -57,7 +57,7 @@ All four sources are pinned to a fixed version and verified by SHA-256, so the b
 
 > **Speaker aggregation note:** Direct L1+L2 speaker counts are attached only to language/dialect nodes and summed strictly bottom-up for families. Multilingual speakers may legitimately appear in more than one language's L1+L2 estimate.
 >
-> **Macrolanguages:** LinguaMeta records some figures on ISO macrolanguages (Chinese, Swahili, Malagasy…) and sometimes repeats that total on one member. `MACRO_SPEAKER_RULES` lists every reviewed correction: usually the default member gets the macrolanguage figure minus its siblings' own figures. When a figure cannot be split (Arabic, Zhuang…), it is stored in `gs` and shown as a joint figure, never added to totals. The build fails if a new double count appears.
+> **Macrolanguages:** LinguaMeta records some figures on ISO macrolanguages (Chinese, Swahili, Malagasy…) and sometimes repeats that total on one member. `MACRO_SPEAKER_RULES` lists every reviewed correction: usually the default member gets the macrolanguage figure minus its siblings' own figures. Iranian Persian is the one case where an existing LinguaMeta figure (12M) is overridden (72.4M), because it contradicts the Persian total (82M). When a figure cannot be split (Arabic, Zhuang…), it is stored in `gs` and shown as a joint figure, never added to totals. The build fails if a new double count appears.
 
 ## Project Structure
 
