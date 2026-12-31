@@ -18,9 +18,8 @@ Interactive 3D and 2D phylogenetic language tree atlas built from **Glottolog 5.
 - **Language globe (`landing/LanguageGlobe`):** one light per located language, plus a five-step story that switches them off by AES vitality. Loaded only when the reader gets close; without WebGL the map takes its place.
 - **Editorial Panorama (`PanoramaView`):**
   - Interactive botanical world-tree hero with Matter.js rigid-body script seals (`FloatingScriptTiles`).
-  - Scroll-driven phylogenetic relay (`LineageRelaySection`) with MRCA presets (`Spanish ↔ Russian`, `English ↔ Hindi`, `Malagasy ↔ Hawaiian`).
   - Global Origins Map + Size Treemap switchable between **By languages** and **By speakers** (`L1+L2`).
-  - Complete World Directory searchable by English/Spanish/Russian names, native endonyms, ISO 639-3, and Glottocode, sortable by languages, speakers, depth, subfamilies, or alphabetically.
+  - The six largest families at a glance; the full list (`landing/FamilyIndex`) opens in its own window, searchable by English/Spanish/Russian names, native endonyms, ISO 639-3, Glottocode, and region.
 - **Start with your language (`landing/StartWithYourLanguage`):** suggests languages from the browser's own language list and time zone (never sent anywhere; see `startLanguages.ts`), tells their story and replays their lineage in 3D.
 - **Inspector & Global Search:** Detailed specimen panel with copyable Glottocode / ISO 639-3, L1+L2 speaker counts (with family coverage notes), AES vitality (1–6), Glottolog MED documentation depth (1–5), embedded world mini-map, writing systems, official status, full ancestral lineage, and direct links to Glottolog.org and Wikidata.
 - **Localization & Theme:** English (default), Spanish, and Russian (`PolyglotVernier`); uniform Obsidian Dark default with full-site Warm Archival Parchment toggle (`CelestialEclipseDial`).
@@ -90,7 +89,7 @@ All four sources are pinned to a fixed version and verified by SHA-256, so the b
         ├── HeaderBar.tsx       # Navigation + bespoke controls
         ├── controls/           # PolyglotVernier, CelestialEclipseDial, AstrolabeWanderButton
         ├── icons/              # Custom SVG cartographic glyphs & script seals
-        ├── landing/            # FloatingScriptTiles, LineageRelaySection
+        ├── landing/            # FloatingScriptTiles, FamilyIndex, KinshipQuiz, LanguageGlobe, StartWithYourLanguage
         └── tree/               # Tree3DView, OrganicTreeView, CladogramView, RadialTreeView, TreeToolbar
 ```
 

@@ -225,35 +225,3 @@ export function FloatingScriptTiles({
     </>
   );
 }
-
-/** Compact mobile/tablet clickable row of the 6 world script seals. */
-export function MobileScriptSealsRow({
-  onSelectTile,
-}: {
-  onSelectTile: (journey: PanoramaJourney) => void;
-}) {
-  const { lang } = useLang();
-  return (
-    <div className="mt-6 flex items-center gap-2.5 overflow-x-auto pb-1 lg:hidden">
-      {HERO_SCRIPT_TILES.map((spec) => (
-        <button
-          key={spec.id}
-          type="button"
-          onClick={() =>
-            onSelectTile({
-              familyId: spec.familyId,
-              nodeId: spec.nodeId,
-              view: 'tree3d',
-            })
-          }
-          aria-label={spec.label[lang]}
-          title={spec.label[lang]}
-          className="h-12 w-12 shrink-0 cursor-pointer transition-transform active:scale-95"
-          style={{ rotate: spec.rot }}
-        >
-          <ScriptSealTile scriptId={spec.id} accentColor={spec.accentColor} tag={spec.tag} />
-        </button>
-      ))}
-    </div>
-  );
-}

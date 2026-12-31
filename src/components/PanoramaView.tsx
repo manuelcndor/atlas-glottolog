@@ -8,16 +8,16 @@ import {
 import {
   ArrowRight,
   Check,
+  ChevronDown,
   Copy,
   Eye,
   EyeOff,
   Map as MapIcon,
-  Search,
 } from 'lucide-react';
 import { fitLines } from '../lib/fitLines';
 import { pluralRu, useLang, type UiLang } from '../lib/i18n';
 import { getDisplayName, rootAsNode } from '../lib/names';
-import { RUSSIAN_ALIASES } from '../lib/russianAliases';
+import { formatSpeakersInWords } from '../lib/nodeSummary';
 import {
   MACROAREA_ORDER,
   formatLevelLabel,
@@ -25,30 +25,23 @@ import {
   getMacroareaColor,
   getMacroareaName,
 } from '../lib/theme';
-import { normalizeSearch } from '../lib/treeUtils';
 import type {
   AppView,
   OverviewData,
-  RootKind,
   RootSummary,
 } from '../types/glottolog';
 import { AstrolabeWanderButton } from './controls/AstrolabeWanderButton';
 import {
   Canopy3DIcon,
   CladogramCombIcon,
-  LaurelWreath,
-  LineageMergeIcon,
   OrganicBranchIcon,
   OriginsGlobeIcon,
   RadialAstrolabeIcon,
   TreemapMosaicIcon,
 } from './icons/AtlasIcons';
-import {
-  FloatingScriptTiles,
-  MobileScriptSealsRow,
-} from './landing/FloatingScriptTiles';
+import { FloatingScriptTiles } from './landing/FloatingScriptTiles';
+import { FamilyIndex } from './landing/FamilyIndex';
 import { KinshipQuiz } from './landing/KinshipQuiz';
-import { LineageRelaySection } from './landing/LineageRelaySection';
 import { StartWithYourLanguage } from './landing/StartWithYourLanguage';
 import { WORLD_LAND_PATHS, projectWorldPoint } from './WorldMiniMap';
 
@@ -74,8 +67,6 @@ interface PanoramaViewProps {
   onStartJourney: (journey: PanoramaJourney) => void;
 }
 
-type DirectoryTab = 'all' | RootKind;
-type SortOption = 'languages' | 'speakers' | 'depth' | 'subfamilies' | 'alpha';
 type OriginsView = 'globe' | 'map' | 'treemap';
 type TreemapMetric = 'languages' | 'speakers';
 
@@ -134,7 +125,7 @@ const HERO_CANOPIES: HeroCanopySpec[] = [
   },
   {
     id: 'sino1245',
-    label: { en: 'Sino-Tibetan', es: 'Sino-Tibetana', ru: 'Сино-тибетские' },
+    label: { en: 'Sino-Tibetan', es: 'Sino-tibetana', ru: 'Сино-тибетские' },
     cx: 456,
     cy: 214,
     rx: 56,
@@ -154,7 +145,7 @@ const HERO_CANOPIES: HeroCanopySpec[] = [
   },
   {
     id: 'otom1299',
-    label: { en: 'Otomanguean', es: 'Oto-mangue', ru: 'Ото-мангские' },
+    label: { en: 'Otomanguean', es: 'Otomangue', ru: 'Ото-мангские' },
     cx: 164,
     cy: 288,
     rx: 52,
@@ -234,142 +225,83 @@ const FLAGSHIP_BY_MACROAREA: Record<string, string> = {
 
 interface StorySpec extends PanoramaJourney {
   id: string;
-  featured?: boolean;
-  eyebrow: Record<UiLang, string>;
   title: Record<UiLang, string>;
   subtitle: Record<UiLang, string>;
-  pairLabels?: [Record<UiLang, string>, Record<UiLang, string>];
-  mrcaLabel?: Record<UiLang, string>;
-  accent: string;
-  accentSecondary?: string;
 }
 
-const HERO_STORIES: StorySpec[] = [
-  {
-    id: 'malagasy-hawaiian',
-    featured: true,
-    familyId: 'aust1307',
-    nodeId: 'plat1254',
-    compareNodeId: 'hawa1245',
-    view: 'tree3d',
-    eyebrow: {
-      en: 'Austronesian voyage · 13,000 km apart',
-      es: 'Travesía austronesia · a 13 000 km',
-      ru: 'Австронезийский мост · 13 000 км',
-    },
-    title: {
-      en: 'Madagascar ↔ Hawaii',
-      es: 'Madagascar ↔ Hawái',
-      ru: 'Мадагаскар ↔ Гавайи',
-    },
-    subtitle: {
-      en: 'Outrigger canoes carried one language family from Taiwan across the Indian Ocean and the Pacific. Trace Malagasy and Hawaiian back to their shared ancestor.',
-      es: 'Una sola familia lingüística cruzó el Índico y el Pacífico en canoas de balancín. Sigue el malgache y el hawaiano hasta su ancestro común.',
-      ru: 'Одна языковая семья пересекла Индийский и Тихий океаны на аутригерах. Проследите путь от малагасийского и гавайского до их общего предка.',
-    },
-    pairLabels: [
-      { en: 'Malagasy', es: 'Malgache', ru: 'Малагасийский' },
-      { en: 'Hawaiian', es: 'Hawaiano', ru: 'Гавайский' },
-    ],
-    mrcaLabel: {
-      en: 'Malayo-Polynesian',
-      es: 'Malayo-polinesio',
-      ru: 'Малайско-полинезийский',
-    },
-    accent: '#197B85',
-    accentSecondary: '#C04A2E',
+const FEATURED_STORY: StorySpec & {
+  ends: [Record<UiLang, string>, Record<UiLang, string>];
+  ancestor: Record<UiLang, string>;
+} = {
+  id: 'malagasy-hawaiian',
+  familyId: 'aust1307',
+  nodeId: 'plat1254',
+  compareNodeId: 'hawa1245',
+  view: 'tree3d',
+  title: {
+    en: 'From Madagascar to Hawaii',
+    es: 'De Madagascar a Hawái',
+    ru: 'От Мадагаскара до Гавайев',
   },
+  subtitle: {
+    en: 'One family of languages crossed two oceans by canoe. Its ends lie some 17,000 km apart and still share an ancestor.',
+    es: 'Una sola familia de lenguas cruzó dos océanos en canoa. Sus extremos quedan a unos 17,000 km y todavía comparten un ancestro.',
+    ru: 'Одна семья языков пересекла два океана на каноэ. Между её краями около 17 000 км, но предок у них общий.',
+  },
+  ends: [
+    { en: 'Malagasy', es: 'Malgache', ru: 'Малагасийский' },
+    { en: 'Hawaiian', es: 'Hawaiano', ru: 'Гавайский' },
+  ],
+  ancestor: { en: 'Same ancestor', es: 'Mismo ancestro', ru: 'Общий предок' },
+};
+
+const SHORT_STORIES: StorySpec[] = [
   {
     id: 'russian-spanish',
-    featured: true,
     familyId: 'indo1319',
     nodeId: 'russ1263',
     compareNodeId: 'stan1288',
     view: 'tree3d',
-    eyebrow: {
-      en: 'Indo-European kinship · Shared roots',
-      es: 'Parentesco indoeuropeo · Raíces comunes',
-      ru: 'Индоевропейское родство · Общие корни',
-    },
-    title: {
-      en: 'Russian ↔ Spanish',
-      es: 'Ruso ↔ Español',
-      ru: 'Русский ↔ Испанский',
-    },
+    title: { en: 'Russian and Spanish', es: 'Ruso y español', ru: 'Русский и испанский' },
     subtitle: {
-      en: 'Separated by millennia, Balto-Slavic and Romance still echo common Indo-European roots—matʹ / madre, brat / hermano, voda / agua. Compare both branches side by side.',
-      es: 'Separadas por milenios, las ramas eslava y romance aún comparten raíces indoeuropeas. Compara el ruso y el español rama por rama en un mismo árbol.',
-      ru: 'Разделённые тысячелетиями, славянская и романская ветви сохраняют общие корни: мать / madre, брат / hermano, три / tres. Сравните обе ветви на одном дереве.',
+      en: 'They sound nothing alike, yet they come from the same root.',
+      es: 'No suenan nada parecido, pero vienen de la misma raíz.',
+      ru: 'Звучат совсем по-разному, но растут из одного корня.',
     },
-    pairLabels: [
-      { en: 'Russian', es: 'Ruso', ru: 'Русский' },
-      { en: 'Spanish', es: 'Español', ru: 'Испанский' },
-    ],
-    mrcaLabel: {
-      en: 'Indo-European',
-      es: 'Indoeuropeo',
-      ru: 'Индоевропейский',
-    },
-    accent: '#2563A6',
-    accentSecondary: '#C04A2E',
-  },
-];
-
-const FOCUSED_STORIES: StorySpec[] = [
-  {
-    id: 'es-hi',
-    familyId: 'indo1319',
-    nodeId: 'stan1288',
-    compareNodeId: 'hind1269',
-    view: 'tree3d',
-    eyebrow: { en: 'Comparison', es: 'Comparación', ru: 'Сравнение' },
-    title: { en: 'Spanish ↔ Hindi', es: 'Español ↔ Hindi', ru: 'Испанский ↔ Хинди' },
-    subtitle: {
-      en: 'Distant Indo-European cousins from Iberia to North India.',
-      es: 'Primos lejanos del tronco indoeuropeo, de Iberia a la India.',
-      ru: 'Далёкие индоевропейские родственники от Иберии до Индии.',
-    },
-    accent: '#C47D1A',
   },
   {
     id: 'cusco-quechua',
     familyId: 'quec1387',
     nodeId: 'cusc1236',
     view: 'radial',
-    eyebrow: { en: 'Radial wheel', es: 'Rueda radial', ru: 'Радиальная схема' },
-    title: { en: 'Cusco Quechua', es: 'Quechua cusqueño', ru: 'Кечуа Куско' },
+    title: { en: 'Quechua', es: 'Quechua', ru: 'Кечуа' },
     subtitle: {
-      en: 'Explore the Andean branches spreading from the highlands.',
-      es: 'Explora las ramas andinas que irradian desde la sierra.',
-      ru: 'Исследуйте андские ветви, расходящиеся из высокогорья.',
+      en: 'Not one language but a whole family spread along the Andes.',
+      es: 'No es una sola lengua: es toda una familia repartida por los Andes.',
+      ru: 'Это не один язык, а целая семья, рассеянная по Андам.',
     },
-    accent: '#1F7A5A',
   },
   {
     id: 'basque-isolate',
     familyId: 'basq1248',
     view: 'tree3d',
-    eyebrow: { en: 'Living isolate', es: 'Aislada viva', ru: 'Живой изолят' },
-    title: { en: 'Basque', es: 'Euskera', ru: 'Баскский язык' },
+    title: { en: 'Basque', es: 'Euskera', ru: 'Баскский' },
     subtitle: {
-      en: 'Europe’s solitary tree, predating every Indo-European arrival.',
-      es: 'Un árbol solitario en Europa anterior a la llegada indoeuropea.',
-      ru: 'Одинокое древо Европы, древнее индоевропейской экспансии.',
+      en: 'It was in Europe before its neighbours, and nobody has found it a relative.',
+      es: 'Estaba en Europa antes que sus vecinas y nadie le ha encontrado parientes.',
+      ru: 'Был в Европе раньше соседей, и родственников ему так и не нашли.',
     },
-    accent: '#B84A32',
   },
   {
     id: 'sumerian-isolate',
     familyId: 'sume1241',
     view: 'tree3d',
-    eyebrow: { en: 'Ancient isolate', es: 'Aislada antigua', ru: 'Древний изолят' },
-    title: { en: 'Sumerian', es: 'Sumerio', ru: 'Шумерский язык' },
+    title: { en: 'Sumerian', es: 'Sumerio', ru: 'Шумерский' },
     subtitle: {
-      en: 'One of humanity’s first written languages, unrelated to any known family.',
-      es: 'Una de las primeras lenguas escritas, sin familia conocida.',
-      ru: 'Один из первых письменных языков человечества без доказанных родичей.',
+      en: 'One of the first languages ever written, and it left no known family.',
+      es: 'Una de las primeras lenguas escritas, y no dejó familia conocida.',
+      ru: 'Один из первых письменных языков, и семьи он не оставил.',
     },
-    accent: '#9A6D20',
   },
 ];
 
@@ -383,8 +315,6 @@ interface TreemapLeafDatum {
   root: RootSummary;
   value: number;
 }
-
-const PAGE_SIZE = 60;
 
 function truncateLabel(text: string, maxChars: number): string {
   if (maxChars <= 3) return '';
@@ -430,7 +360,6 @@ export function PanoramaView({
   const nameOf = useCallback((root: RootSummary) => getDisplayName(rootAsNode(root), lang), [lang]);
   const { meta, roots } = overview;
 
-  const [isMac, setIsMac] = useState(true);
   const [hoveredHeroId, setHoveredHeroId] = useState<string | null>(null);
   const [selectedHeroId, setSelectedHeroId] = useState<string>('indo1319');
 
@@ -446,10 +375,6 @@ export function PanoramaView({
   } | null>(null);
 
   const [selectedMacroarea, setSelectedMacroarea] = useState<string>('all');
-  const [activeTab, setActiveTab] = useState<DirectoryTab>('all');
-  const [localQuery, setLocalQuery] = useState('');
-  const [sortBy, setSortBy] = useState<SortOption>('languages');
-  const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE);
   const [copiedCitation, setCopiedCitation] = useState(false);
 
   // Treemap measurement & tooltip state
@@ -490,49 +415,12 @@ export function PanoramaView({
   };
   const heroFit = fitLines(heroTitleLines[lang], heroTitleLines.en);
 
-  const scriptHeadingLines: Record<UiLang, [string, string]> = {
-    en: ['Every script.', 'Every continent.'],
-    es: ['Cada escritura.', 'Cada continente.'],
-    ru: ['Каждая письменность.', 'Каждый континент.'],
+  const globeHeadingLines: Record<UiLang, [string, string]> = {
+    en: ['The world,', 'one light per language'],
+    es: ['El mundo,', 'una luz por lengua'],
+    ru: ['Весь мир:', 'каждый язык — огонёк'],
   };
-  const scriptFit = fitLines(scriptHeadingLines[lang], scriptHeadingLines.en, 0.9);
-
-  const macroareaCards = useMemo(() => {
-    const specs: {
-      key: (typeof MACROAREA_ORDER)[number];
-      code: string;
-      rot: string;
-      sizeClass: string;
-      offsetClass: string;
-    }[] = [
-      { key: 'Africa', code: 'AF', rot: '-6deg', sizeClass: 'h-24 w-24 sm:h-28 sm:w-28', offsetClass: 'sm:mt-3' },
-      { key: 'Eurasia', code: 'EA', rot: '5deg', sizeClass: 'h-20 w-20 sm:h-24 sm:w-24', offsetClass: 'sm:mt-11' },
-      { key: 'Papunesia', code: 'PP', rot: '-10deg', sizeClass: 'h-20 w-20 sm:h-22 sm:w-22', offsetClass: 'sm:mt-1' },
-      { key: 'South America', code: 'SA', rot: '7deg', sizeClass: 'h-22 w-22 sm:h-26 sm:w-26', offsetClass: 'sm:mt-8' },
-      { key: 'North America', code: 'NA', rot: '-4deg', sizeClass: 'h-20 w-20 sm:h-22 sm:w-22', offsetClass: 'sm:mt-0' },
-      { key: 'Australia', code: 'AU', rot: '9deg', sizeClass: 'h-22 w-22 sm:h-26 sm:w-26', offsetClass: 'sm:mt-6' },
-    ];
-    return specs.map((spec) => {
-      const matching = roots.filter(
-        (r) => r.macroarea === spec.key && (showSpecial || r.kind !== 'special'),
-      );
-      const langs = matching.reduce((acc, r) => acc + r.languageCount, 0);
-      return {
-        ...spec,
-        rootCount: matching.length,
-        langCount: langs,
-        color: getMacroareaColor(spec.key, isDark),
-      };
-    });
-  }, [roots, showSpecial, isDark]);
-
-  useEffect(() => {
-    const platform =
-      typeof navigator !== 'undefined'
-        ? `${navigator.platform ?? ''} ${navigator.userAgent ?? ''}`
-        : '';
-    setIsMac(/mac|iphone|ipad|ipod/i.test(platform));
-  }, []);
+  const globeFit = fitLines(globeHeadingLines[lang], globeHeadingLines.en, 0.9);
 
   useEffect(() => {
     if (originsView !== 'treemap') return;
@@ -559,16 +447,6 @@ export function PanoramaView({
     observer.observe(el);
     return () => observer.disconnect();
   }, [originsView]);
-
-  useEffect(() => {
-    if (!showSpecial && activeTab === 'special') {
-      setActiveTab('all');
-    }
-  }, [showSpecial, activeTab]);
-
-  useEffect(() => {
-    setVisibleLimit(PAGE_SIZE);
-  }, [selectedMacroarea, activeTab, localQuery, sortBy, showSpecial]);
 
   const rootsById = useMemo(() => {
     const map = new Map<string, RootSummary>();
@@ -706,84 +584,6 @@ export function PanoramaView({
     );
   }, [treemapLeaves, treemapMetric]);
 
-  // Directory tab counts & filtering
-  const tabCounts = useMemo(() => {
-    const macroFiltered = roots.filter((r) =>
-      selectedMacroarea === 'all' ? true : r.macroarea === selectedMacroarea,
-    );
-    const families = macroFiltered.filter((r) => r.kind === 'family').length;
-    const isolates = macroFiltered.filter((r) => r.kind === 'isolate').length;
-    const special = macroFiltered.filter((r) => r.kind === 'special').length;
-    return {
-      all: families + isolates + (showSpecial ? special : 0),
-      family: families,
-      isolate: isolates,
-      special,
-    };
-  }, [roots, selectedMacroarea, showSpecial]);
-
-  const filteredRoots = useMemo(() => {
-    const locale = getLocaleCode(lang);
-    const q = normalizeSearch(localQuery);
-    const result = roots.filter((r) => {
-      if (!showSpecial && r.kind === 'special') return false;
-      if (activeTab !== 'all' && r.kind !== activeTab) return false;
-      if (selectedMacroarea !== 'all' && r.macroarea !== selectedMacroarea) return false;
-      if (q) {
-        const nameMatch = [r.name, nameOf(r)].some((name) => normalizeSearch(name).includes(q));
-        const endonymMatch = r.endonym ? normalizeSearch(r.endonym).includes(q) : false;
-        const idMatch = normalizeSearch(r.id).includes(q);
-        const isoMatch = r.iso ? normalizeSearch(r.iso).includes(q) : false;
-        const ruAlias = RUSSIAN_ALIASES[r.id];
-        const ruMatch = ruAlias ? normalizeSearch(ruAlias).includes(q) : false;
-        const macroMatch =
-          normalizeSearch(getMacroareaName(r.macroarea, 'en')).includes(q) ||
-          normalizeSearch(getMacroareaName(r.macroarea, 'es')).includes(q) ||
-          normalizeSearch(getMacroareaName(r.macroarea, 'ru')).includes(q);
-        if (!nameMatch && !endonymMatch && !idMatch && !isoMatch && !ruMatch && !macroMatch) {
-          return false;
-        }
-      }
-      return true;
-    });
-
-    result.sort((a, b) => {
-      if (sortBy === 'speakers') {
-        return (
-          b.speakerCount - a.speakerCount ||
-          b.languageCount - a.languageCount ||
-          nameOf(a).localeCompare(nameOf(b), locale)
-        );
-      }
-      if (sortBy === 'languages') {
-        return b.languageCount - a.languageCount || nameOf(a).localeCompare(nameOf(b), locale);
-      }
-      if (sortBy === 'depth') {
-        return (
-          b.maxDepth - a.maxDepth ||
-          b.languageCount - a.languageCount ||
-          nameOf(a).localeCompare(nameOf(b), locale)
-        );
-      }
-      if (sortBy === 'subfamilies') {
-        return (
-          b.subfamilyCount - a.subfamilyCount ||
-          b.languageCount - a.languageCount ||
-          nameOf(a).localeCompare(nameOf(b), locale)
-        );
-      }
-      return nameOf(a).localeCompare(nameOf(b), locale);
-    });
-
-    return result;
-  }, [roots, showSpecial, activeTab, selectedMacroarea, localQuery, sortBy, lang, nameOf]);
-
-  const visibleRoots = useMemo(
-    () => filteredRoots.slice(0, visibleLimit),
-    [filteredRoots, visibleLimit],
-  );
-  const remainingCount = Math.max(0, filteredRoots.length - visibleRoots.length);
-
   const flagshipId =
     FLAGSHIP_BY_MACROAREA[selectedMacroarea] ??
     (rootsById.has('indo1319') ? 'indo1319' : (roots[0]?.id ?? 'indo1319'));
@@ -796,12 +596,15 @@ export function PanoramaView({
         ? t('language', 'lengua', 'язык')
         : t('languages', 'lenguas', 'языков');
 
-  const formatSubfamWord = (n: number) =>
-    lang === 'ru'
-      ? pluralRu(n, 'подсемья', 'подсемьи', 'подсемей')
-      : n === 1
-        ? t('subfamily', 'subfamilia', 'подсемья')
-        : t('subfamilies', 'subfamilias', 'подсемей');
+  const speakersPhrase = (count: number) => {
+    const words = formatSpeakersInWords(count, lang);
+    return t(
+      `${words} speakers`,
+      // "468 millones de hablantes", but "5,000 hablantes"
+      `${words}${count >= 1_000_000 ? ' de' : ''} hablantes`,
+      `${words} носителей`,
+    );
+  };
 
   async function handleCopyCitation() {
     const fullCitation = [meta.citation, meta.enrichmentCitation].filter(Boolean).join('\n');
@@ -843,7 +646,7 @@ export function PanoramaView({
 
   return (
     <div ref={pageScopeRef} className="min-h-[calc(100vh-3.5rem)] bg-[var(--bg-canvas)]">
-      {/* ACT 1 — Full-Bleed Obsidian Gallery Hero (adapts uniformly to Warm Parchment in Light mode) */}
+      {/* Full-Bleed Obsidian Gallery Hero (adapts uniformly to Warm Parchment in Light mode) */}
       <section
         ref={heroSectionRef}
         className="relative overflow-x-clip border-b border-[var(--border-color)] bg-[#f6f1e6] text-[#1c1b18] dark:border-white/10 dark:bg-black dark:text-[#f5f0e6]"
@@ -865,19 +668,8 @@ export function PanoramaView({
           <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[minmax(0,1.02fr)_minmax(420px,1.08fr)] lg:gap-12">
             {/* Editorial Title & Primary Actions */}
             <div className="min-w-0">
-              <p
-                className="atlas-rise font-mono-code text-[11px] font-medium tracking-[0.14em] text-[#b45309] uppercase dark:text-[#e8b85c]/90"
-                style={{ '--d': '0ms' } as CSSProperties}
-              >
-                {t(
-                  `Glottolog ${meta.version} · World Language Phylogeny`,
-                  `Glottolog ${meta.version} · Filogenia lingüística mundial`,
-                  `Glottolog ${meta.version} · Филогения языков мира`,
-                )}
-              </p>
-
               <h1
-                className="atlas-rise font-serif-editorial mt-3.5 font-medium tracking-[-0.03em] text-[#1c1b18] dark:text-[#f6f1e7]"
+                className="atlas-rise font-serif-editorial font-medium tracking-[-0.03em] text-[#1c1b18] dark:text-[#f6f1e7]"
                 style={
                   {
                     '--d': '60ms',
@@ -895,11 +687,11 @@ export function PanoramaView({
                 style={{ '--d': '120ms' } as CSSProperties}
               >
                 {lang === 'ru'
-                  ? `Проследите, как ${formatNumber(meta.totalFamilies)} ${pluralRu(meta.totalFamilies, 'независимая семья', 'независимые семьи', 'независимых семей')} и ${formatNumber(meta.totalIsolates)} ${pluralRu(meta.totalIsolates, 'изолят', 'изолята', 'изолятов')} ветвятся по всем континентам.`
+                  ? `${formatNumber(meta.totalLanguages)} ${pluralRu(meta.totalLanguages, 'язык', 'языка', 'языков')} мира: ${formatNumber(meta.totalFamilies)} ${pluralRu(meta.totalFamilies, 'семья', 'семьи', 'семей')} и ${formatNumber(meta.totalIsolates)} ${pluralRu(meta.totalIsolates, 'язык', 'языка', 'языков')} без известных родственников.`
                   : t(
-                      `Trace how ${formatNumber(meta.totalFamilies)} independent language families and ${formatNumber(meta.totalIsolates)} solitary isolates branch across every continent—built directly from the global linguistic record.`,
-                      `Recorre cómo se ramifican ${formatNumber(meta.totalFamilies)} familias independientes y ${formatNumber(meta.totalIsolates)} lenguas aisladas en todos los continentes.`,
-                      `Проследите, как ${formatNumber(meta.totalFamilies)} независимых семей и ${formatNumber(meta.totalIsolates)} изолята ветвятся по всем континентам.`,
+                      `Explore ${formatNumber(meta.totalLanguages)} languages: ${formatNumber(meta.totalFamilies)} families and ${formatNumber(meta.totalIsolates)} languages with no known relatives.`,
+                      `Explora ${formatNumber(meta.totalLanguages)} lenguas: ${formatNumber(meta.totalFamilies)} familias y ${formatNumber(meta.totalIsolates)} lenguas sin parientes conocidos.`,
+                      '',
                     )}
               </p>
 
@@ -938,78 +730,16 @@ export function PanoramaView({
                 <AstrolabeWanderButton onClick={onSurpriseMe} variant="hero" />
               </div>
 
-              {/* Translucent Hero Search Trigger */}
-              <button
-                type="button"
-                onClick={onOpenSearch}
-                className="atlas-rise group mt-5 flex h-12 w-full max-w-[480px] cursor-pointer items-center justify-between gap-3 rounded-full border border-[#1c1b18]/15 bg-white/80 pr-3 pl-4 text-left text-sm text-[#4f4a41] backdrop-blur-sm transition-colors hover:border-[#1c1b18]/30 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b45309] dark:border-white/15 dark:bg-white/[0.06] dark:text-[#d4cfc3] dark:hover:border-white/30 dark:hover:bg-white/[0.1] dark:focus-visible:outline-[#e8b85c]"
+              <p
+                className="atlas-rise mt-8 text-xs text-[#6e675b] dark:text-[#98a2a8]"
                 style={{ '--d': '220ms' } as CSSProperties}
               >
-                <span className="flex min-w-0 items-center gap-2.5">
-                  <Search className="h-4 w-4 shrink-0 text-[#b45309] dark:text-[#e8b85c]" />
-                  <span className="truncate">
-                    {t(
-                      `Search ${formatNumber(meta.totalLanguoids)} languages, families, ISO…`,
-                      `Buscar ${formatNumber(meta.totalLanguoids)} lenguas, familias, ISO…`,
-                      `Поиск по ${formatNumber(meta.totalLanguoids)} языкам, семьям, ISO…`,
-                    )}
-                  </span>
-                </span>
-                <kbd className="font-mono-code hidden shrink-0 rounded-full border border-[#1c1b18]/15 bg-[#f1ece0] px-2.5 py-0.5 text-[10px] font-medium text-[#5a554c] sm:inline-flex dark:border-white/15 dark:bg-white/10 dark:text-[#d4cfc3]">
-                  {isMac ? '⌘K' : 'Ctrl K'}
-                </kbd>
-              </button>
-
-              {/* Scholarly Laurel Credential Emblem (inspired by t3.codes award wreath) */}
-              <div
-                className="atlas-rise mt-6 inline-flex items-center gap-3 text-[#1c1b18] dark:text-[#f5f0e6]"
-                style={{ '--d': '260ms' } as CSSProperties}
-              >
-                <LaurelWreath side="left" className="h-12 w-auto text-[#b45309] dark:text-[#e8b85c]" />
-                <div className="text-center leading-tight">
-                  <div className="font-serif-editorial text-sm font-semibold tracking-tight text-[#1c1b18] dark:text-[#f6f1e7]">
-                    Glottolog {meta.version}
-                  </div>
-                  <div className="font-mono-code mt-0.5 text-[9.5px] tracking-[0.06em] text-[#6e675b] uppercase dark:text-[#a6aeb4]">
-                    Max Planck Institute
-                  </div>
-                </div>
-                <LaurelWreath side="right" className="h-12 w-auto text-[#b45309] dark:text-[#e8b85c]" />
-              </div>
-
-              {/* Mobile / Tablet clickable script seals row */}
-              <MobileScriptSealsRow onSelectTile={onStartJourney} />
-
-              {/* Hairline 4-Metric Ledger */}
-              <dl className="mt-7 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-[#1c1b18]/12 pt-5 sm:grid-cols-4 dark:border-white/12">
-                {[
-                  {
-                    value: meta.totalFamilies,
-                    label: t('Families', 'Familias', 'Семей'),
-                  },
-                  {
-                    value: meta.totalIsolates,
-                    label: t('Isolates', 'Aisladas', 'Изолятов'),
-                  },
-                  {
-                    value: meta.totalLanguages,
-                    label: t('Languages', 'Lenguas', 'Языков'),
-                  },
-                  {
-                    value: meta.totalLanguoids,
-                    label: t('Languoids', 'Languoids', 'Записей'),
-                  },
-                ].map((stat) => (
-                  <div key={stat.label}>
-                    <dd className="font-serif-editorial text-[1.85rem] leading-none font-medium tracking-tight text-[#1c1b18] tabular-nums sm:text-[2rem] dark:text-[#f6f1e7]">
-                      {formatNumber(stat.value)}
-                    </dd>
-                    <dt className="font-mono-code mt-1.5 text-[10px] tracking-[0.08em] text-[#6e675b] uppercase dark:text-[#98a2a8]">
-                      {stat.label}
-                    </dt>
-                  </div>
-                ))}
-              </dl>
+                {t(
+                  `Data: Glottolog ${meta.version}, Max Planck Institute`,
+                  `Datos: Glottolog ${meta.version}, Instituto Max Planck`,
+                  `Данные: Glottolog ${meta.version}, Институт Макса Планка`,
+                )}
+              </p>
             </div>
 
             {/* Right — Floating Interactive Botanical World-Tree (No Card Frame) */}
@@ -1322,22 +1052,18 @@ export function PanoramaView({
                           <span className="font-serif-editorial truncate text-base font-medium text-[#1c1b18] dark:text-[#f6f1e7]">
                             {activeHeroSpec.label}
                           </span>
-                          <span className="font-mono-code text-[11px] text-[#6e675b] dark:text-[#98a2a8]">
-                            {activeHeroRoot.id}
-                          </span>
                         </div>
-                        <p className="mt-0.5 text-[11px] text-[#5a554c] dark:text-[#b4bcc1]">
+                        <p className="mt-0.5 text-[13px] text-[#5a554c] dark:text-[#b4bcc1]">
                           {getMacroareaName(activeHeroRoot.macroarea, lang)}
                           {' · '}
                           {activeHeroRoot.kind === 'isolate'
                             ? t('Language isolate', 'Lengua aislada', 'Язык-изолят')
-                            : `${formatNumber(activeHeroRoot.languageCount)} ${formatLangWord(activeHeroRoot.languageCount)} · ${formatNumber(activeHeroRoot.subfamilyCount)} ${formatSubfamWord(activeHeroRoot.subfamilyCount)} · ${t('depth', 'prof.', 'глубина')} ${activeHeroRoot.maxDepth}`}
+                            : `${formatNumber(activeHeroRoot.languageCount)} ${formatLangWord(activeHeroRoot.languageCount)}`}
                           {activeHeroRoot.speakerCount > 0 && (
                             <>
                               {' · '}
                               <span>
-                                ~{formatSpeakerCompact(activeHeroRoot.speakerCount, lang)}{' '}
-                                {t('speakers', 'hablantes', 'нос.')}
+                                {speakersPhrase(activeHeroRoot.speakerCount)}
                               </span>
                             </>
                           )}
@@ -1355,13 +1081,6 @@ export function PanoramaView({
                         <span>{t('Open 3D', 'Abrir 3D', 'Открыть 3D')}</span>
                         <ArrowRight className="h-3 w-3" />
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => onOpenFamily(activeHeroRoot.id, 'organic')}
-                        className="font-mono-code inline-flex h-8 cursor-pointer items-center rounded-full border border-[#1c1b18]/15 bg-[#1c1b18]/[0.04] px-2.5 text-[11px] font-medium text-[#4f4a41] transition-colors hover:border-[#1c1b18]/35 hover:text-[#1c1b18] dark:border-white/15 dark:bg-white/[0.05] dark:text-[#c9c3b6] dark:hover:border-white/30 dark:hover:text-white"
-                      >
-                        2D
-                      </button>
                     </div>
                   </div>
                 )}
@@ -1371,115 +1090,46 @@ export function PanoramaView({
         </div>
       </section>
 
-      {/* ACT 2 — Monumental Script & Continent Strip (t3.codes BringYourOwn-inspired landing target for physics seals) */}
-      <section className="relative border-b border-[var(--border-color)] bg-[var(--bg-canvas)] py-14 sm:py-20">
-        <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8">
-          <p className="font-mono-code mb-3 text-[11px] font-medium tracking-[0.14em] text-[var(--accent-lineage)] uppercase">
-            {t('Global macroareas', 'Macroáreas del mundo', 'Макрорегионы мира')}
-          </p>
+      <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
+        {/* Interactive Global Origins Atlas (World Map | Size Treemap) */}
+        <section ref={originsAtlasRef} className="scroll-mt-16 py-14 sm:py-20">
+          {/* The script seals fall here and come to rest beside the headline */}
           <h2
             ref={landingHeadingRef}
-            data-physics-landing="true"
-            className="font-serif-editorial font-medium tracking-[-0.045em] text-[var(--text-primary)] select-none"
+            className="font-serif-editorial font-medium tracking-[-0.04em] text-[var(--text-primary)] select-none"
             style={
               {
-                fontSize: `calc(clamp(2.85rem, 8.8vw, 7.25rem) * ${scriptFit})`,
-                lineHeight: 0.9,
+                fontSize: `calc(clamp(2.5rem, 7vw, 5.75rem) * ${globeFit})`,
+                lineHeight: 0.95,
               } as CSSProperties
             }
           >
-            <span className="block w-max max-w-full">{scriptHeadingLines[lang][0]}</span>
+            <span className="block w-max max-w-full">{globeHeadingLines[lang][0]}</span>
             <span className="mt-1 block w-max max-w-full text-[var(--accent-lineage)] sm:ml-[0.85em]">
-              {scriptHeadingLines[lang][1]}
+              {globeHeadingLines[lang][1]}
             </span>
           </h2>
 
-          <ul className="mt-12 grid grid-cols-2 gap-x-4 gap-y-8 sm:mt-14 sm:grid-cols-3 lg:flex lg:items-start lg:justify-between lg:gap-4">
-            {macroareaCards.map((card) => {
-              const isSelected = selectedMacroarea === card.key;
-              return (
-                <li key={card.key} className={`flex flex-col items-start ${card.offsetClass}`}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedMacroarea(card.key);
-                      originsAtlasRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                    }}
-                    className="atlas-tilt atlas-tilt-interactive group cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent-lineage)]"
-                    style={{ '--r': card.rot } as CSSProperties}
-                  >
-                    <span
-                      className={`atlas-squircle relative mb-3.5 flex flex-col items-center justify-center border shadow-md transition-colors ${card.sizeClass} ${
-                        isSelected
-                          ? 'border-[var(--accent-lineage)] bg-[var(--bg-subtle)]'
-                          : 'border-[var(--border-color)] bg-[var(--bg-panel)] group-hover:border-[var(--text-muted)] dark:border-white/15 dark:bg-[#0e1116]'
-                      }`}
-                      style={{
-                        backgroundImage: `radial-gradient(circle at 28% 24%, ${card.color}2e, transparent 66%)`,
-                      }}
-                    >
-                      <span
-                        className="font-serif-editorial text-2xl font-semibold tracking-tight sm:text-3xl"
-                        style={{ color: card.color }}
-                      >
-                        {card.code}
-                      </span>
-                      <span className="font-mono-code mt-0.5 text-[10px] font-medium text-[var(--text-muted)] tabular-nums">
-                        {formatNumber(card.rootCount)}
-                      </span>
-                    </span>
-                    <strong className="block text-sm font-semibold text-[var(--text-primary)]">
-                      {getMacroareaName(card.key, lang)}
-                    </strong>
-                    <code className="font-mono-code block text-[11px] text-[var(--text-muted)]">
-                      {formatNumber(card.langCount)} {t('langs', 'lenguas', 'яз.')}
-                    </code>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      </section>
-
-      {/* ACT 3 — Scroll-Driven Sticky Phylogenetic Relay + Interactive PromptBox */}
-      <LineageRelaySection onStartJourney={onStartJourney} />
-
-      <KinshipQuiz onStartJourney={onStartJourney} />
-
-      <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
-        {/* ACT 4 — Interactive Global Origins Atlas (World Map | Size Treemap) */}
-        <section ref={originsAtlasRef} className="scroll-mt-16 border-b border-[var(--border-color)] py-12 sm:py-16">
-          <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+          <div className="mt-8 flex flex-col justify-between gap-4 md:flex-row md:items-end">
             <div>
-              <p className="font-mono-code text-[11px] font-medium tracking-[0.12em] text-[var(--accent-lineage)] uppercase">
-                {t('World geography', 'Geografía mundial', 'Мировая география')}
-              </p>
-              <h2 className="font-serif-editorial mt-1.5 text-2xl font-medium tracking-tight text-[var(--text-primary)] sm:text-[2rem]">
+              <p className="max-w-xl text-base text-[var(--text-secondary)]">
                 {originsView === 'globe'
                   ? t(
-                      'The world, one light per language',
-                      'El mundo, una luz por cada lengua',
-                      'Мир, где каждый язык — огонёк',
+                      'Turn the globe, tap a light, and watch which ones could go out.',
+                      'Gira el globo, pulsa una luz y mira cuáles podrían apagarse.',
+                      'Поверните глобус, нажмите на огонёк и посмотрите, какие могут погаснуть.',
                     )
-                  : t(
-                      `${formatNumber(allLocatedRoots.length)} language origins across every continent`,
-                      `${formatNumber(allLocatedRoots.length)} orígenes lingüísticos en todos los continentes`,
-                      `${formatNumber(allLocatedRoots.length)} языковых истоков на всех континентах`,
-                    )}
-              </h2>
-              <p className="mt-1.5 max-w-2xl text-sm text-[var(--text-secondary)]">
-                {originsView === 'globe'
-                  ? t(
-                      'Drag to turn the globe and click a light to meet the language. Then watch which ones could go out.',
-                      'Arrastra para girar el globo y pulsa una luz para conocer la lengua. Después mira cuáles podrían apagarse.',
-                      'Поверните глобус и нажмите на огонёк, чтобы узнать язык. А потом посмотрите, какие могут погаснуть.',
-                    )
-                  : t(
-                      'Circle size shows family language count; diamonds mark solitary isolates with no proven relatives. Click any point to launch its tree.',
-                      'El tamaño de cada círculo refleja el número de lenguas; los rombos señalan lenguas aisladas. Haz clic en cualquier punto para abrir su árbol.',
-                      'Размер круга отражает число языков в семье; ромбы обозначают языки-изоляты без доказанного родства. Нажмите на любую точку, чтобы открыть дерево.',
-                    )}
+                  : originsView === 'treemap'
+                    ? t(
+                        'Each box is a family; the bigger it is, the more languages or speakers it has. Click one to open its tree.',
+                        'Cada cuadro es una familia: cuanto más grande, más lenguas o hablantes tiene. Pulsa uno para abrir su árbol.',
+                        'Каждый прямоугольник — семья: чем он больше, тем больше в ней языков или носителей.',
+                      )
+                    : t(
+                        'Each circle is a family; the bigger it is, the more languages it has. Diamonds have no known relatives.',
+                        'Cada círculo es una familia: más grande, más lenguas. Los rombos no tienen parientes conocidos.',
+                        'Каждый круг — семья: чем больше круг, тем больше языков. Ромбы — языки без известных родственников.',
+                      )}
               </p>
             </div>
 
@@ -2038,153 +1688,84 @@ export function PanoramaView({
           )}
         </section>
 
-        {/* ACT 5 — Asymmetric Editorial Stories Wall (t3.codes Wall.astro feel) */}
-        <section className="border-b border-[var(--border-color)] py-14 sm:py-20">
-          <div className="mb-8">
-            <p className="font-mono-code text-[11px] font-medium tracking-[0.12em] text-[var(--accent-lineage)] uppercase">
-              {t('Curated stories', 'Historias destacadas', 'Избранные истории')}
-            </p>
-            <h2 className="font-serif-editorial mt-1.5 text-3xl font-medium tracking-[-0.025em] text-[var(--text-primary)] sm:text-[2.35rem]">
-              {t(
-                'Unexpected bridges across the family tree',
-                'Puentes inesperados a través del árbol',
-                'Неожиданные связи на древе языков',
-              )}
-            </h2>
-            <p className="mt-1.5 max-w-2xl text-sm text-[var(--text-secondary)]">
-              {t(
-                'Launch directly into live side-by-side comparisons, ancient isolates, and radial lineage wheels.',
-                'Abre directamente comparaciones lado a lado, lenguas aisladas antiguas y ruedas radiales.',
-                'Открывайте готовые сравнения родства, древние изоляты и радиальные схемы одним нажатием.',
-              )}
-            </p>
-          </div>
+      </div>
 
-          {/* 2 Hero Story Cards — gently tilted like desk folios */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-8">
-            {HERO_STORIES.map((story, idx) => (
-              <button
-                key={story.id}
-                type="button"
-                onClick={() => onStartJourney(story)}
-                className={`atlas-tilt atlas-tilt-interactive group relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border border-[var(--border-color)] bg-[var(--bg-panel)] p-6 text-left shadow-sm transition-all hover:border-[var(--text-muted)]/60 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-secondary)] dark:border-white/14 dark:bg-[#0d1015] sm:p-7 ${
-                  idx === 1 ? 'lg:mt-6' : ''
-                }`}
-                style={{ '--r': idx === 0 ? '-1.6deg' : '1.4deg' } as CSSProperties}
-              >
-                <div className="relative z-10">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono-code text-[10px] font-medium tracking-[0.08em] text-[var(--text-muted)] uppercase">
-                      {story.eyebrow[lang]}
-                    </span>
-                    <span className="atlas-squircle flex h-8 w-8 items-center justify-center border border-[var(--border-color)] bg-[var(--bg-subtle)] text-[var(--text-muted)] transition-colors group-hover:border-[var(--accent-lineage)]/45 group-hover:text-[var(--accent-lineage)]">
-                      <LineageMergeIcon className="h-4 w-4 shrink-0" />
-                    </span>
-                  </div>
-                  <h3 className="font-serif-editorial mt-2.5 text-2xl font-medium tracking-tight text-[var(--text-primary)] sm:text-[1.8rem]">
-                    {story.title[lang]}
-                  </h3>
-                  <p className="mt-2 max-w-lg text-sm leading-relaxed text-[var(--text-secondary)]">
-                    {story.subtitle[lang]}
-                  </p>
-                </div>
+      <KinshipQuiz onStartJourney={onStartJourney} />
 
-                {/* Inline twin-branch MRCA schematic */}
-                {story.pairLabels && story.mrcaLabel && (
-                  <div className="mt-6 flex flex-col justify-between gap-4 border-t border-[var(--border-color)]/80 pt-4 sm:flex-row sm:items-end">
-                    <svg
-                      viewBox="0 0 260 54"
-                      className="h-13 w-64 max-w-full"
-                      aria-hidden="true"
-                    >
-                      <path
-                        d="M16,44 C56,44 68,16 112,16"
-                        fill="none"
-                        stroke={story.accent}
-                        strokeWidth={2.2}
-                        strokeLinecap="round"
-                      />
-                      <path
-                        d="M244,44 C204,44 192,16 148,16"
-                        fill="none"
-                        stroke={story.accentSecondary ?? '#C04A2E'}
-                        strokeWidth={2.2}
-                        strokeLinecap="round"
-                      />
-                      <line x1={112} y1={16} x2={148} y2={16} stroke="var(--border-color)" strokeWidth={1.5} strokeDasharray="3 3" />
-                      <circle cx={130} cy={16} r={4.5} fill="#D97706" stroke="var(--bg-panel)" strokeWidth={1.5} />
-                      <circle cx={16} cy={44} r={4} fill={story.accent} />
-                      <circle cx={244} cy={44} r={4} fill={story.accentSecondary ?? '#C04A2E'} />
-                      <text x={130} y={8} textAnchor="middle" fontSize={7.8} fontWeight={600} fill="var(--text-muted)">
-                        {story.mrcaLabel[lang]}
-                      </text>
-                      <text x={24} y={50} textAnchor="start" fontSize={8.5} fontWeight={600} fill="var(--text-primary)">
-                        {story.pairLabels[0][lang]}
-                      </text>
-                      <text x={236} y={50} textAnchor="end" fontSize={8.5} fontWeight={600} fill="var(--text-primary)">
-                        {story.pairLabels[1][lang]}
-                      </text>
-                    </svg>
+      <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
+        {/* Stories: one voyage in full, the rest as a short list */}
+        <section className="py-14 sm:py-20">
+          <h2 className="font-serif-editorial text-3xl font-medium tracking-[-0.025em] text-balance text-[var(--text-primary)] sm:text-[2.35rem]">
+            {t('Stories hidden in the tree', 'Historias que esconde el árbol', 'Истории, скрытые в древе')}
+          </h2>
 
-                    <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-[var(--accent-lineage)] transition-transform group-hover:translate-x-0.5">
-                      <span>{t('Compare live', 'Comparar en vivo', 'Сравнить ветви')}</span>
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </span>
-                  </div>
-                )}
-              </button>
-            ))}
-          </div>
+          <div className="mt-8 grid grid-cols-1 items-center gap-8 lg:grid-cols-2 lg:gap-14">
+            <button
+              type="button"
+              onClick={() => onStartJourney(FEATURED_STORY)}
+              className="atlas-tilt atlas-tilt-interactive group cursor-pointer rounded-2xl border border-[var(--border-color)] bg-[var(--bg-panel)] p-6 text-left shadow-sm transition-all hover:border-[var(--text-muted)]/60 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-secondary)] sm:p-8 dark:border-white/14 dark:bg-[#0d1015]"
+              style={{ '--r': '-1.4deg' } as CSSProperties}
+            >
+              <svg viewBox="0 0 300 92" className="w-full max-w-md" aria-hidden="true">
+                <path d="M24,66 C24,34 70,24 150,24" fill="none" stroke="#1f97a3" strokeWidth={2.4} strokeLinecap="round" />
+                <path d="M276,66 C276,34 230,24 150,24" fill="none" stroke="#e0674a" strokeWidth={2.4} strokeLinecap="round" />
+                <circle cx={150} cy={24} r={5} fill="#D97706" />
+                <circle cx={24} cy={66} r={4.5} fill="#1f97a3" />
+                <circle cx={276} cy={66} r={4.5} fill="#e0674a" />
+                <text x={150} y={11} textAnchor="middle" fontSize={10} fill="var(--text-secondary)">
+                  {FEATURED_STORY.ancestor[lang]}
+                </text>
+                <text x={14} y={86} textAnchor="start" fontSize={11} fontWeight={600} fill="var(--text-primary)">
+                  {FEATURED_STORY.ends[0][lang]}
+                </text>
+                <text x={286} y={86} textAnchor="end" fontSize={11} fontWeight={600} fill="var(--text-primary)">
+                  {FEATURED_STORY.ends[1][lang]}
+                </text>
+              </svg>
+              <h3 className="font-serif-editorial mt-5 text-2xl font-medium tracking-tight text-[var(--text-primary)] sm:text-[1.8rem]">
+                {FEATURED_STORY.title[lang]}
+              </h3>
+              <p className="mt-2 max-w-lg text-base leading-relaxed text-[var(--text-secondary)]">
+                {FEATURED_STORY.subtitle[lang]}
+              </p>
+              <span className="mt-5 inline-flex items-center gap-1.5 text-sm font-medium text-[var(--accent-lineage)]">
+                {t('Compare them in the tree', 'Compáralos en el árbol', 'Сравнить на древе')}
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+              </span>
+            </button>
 
-          {/* 4 Focused Story Cards — staggered editorial wall */}
-          <div className="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:items-start lg:gap-5">
-            {FOCUSED_STORIES.map((story, idx) => {
-              const tilts = ['1.8deg', '-2.2deg', '1.2deg', '-1.8deg'];
-              const offsets = ['lg:mt-2', 'lg:mt-7', 'lg:mt-0', 'lg:mt-5'];
-              return (
-                <button
-                  key={story.id}
-                  type="button"
-                  onClick={() => onStartJourney(story)}
-                  className={`atlas-tilt atlas-tilt-interactive group flex cursor-pointer flex-col justify-between rounded-xl border border-[var(--border-color)] bg-[var(--bg-panel)] p-4.5 text-left transition-all hover:border-[var(--text-muted)]/60 hover:bg-[var(--bg-subtle)]/40 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-secondary)] dark:border-white/12 dark:bg-[#0d1015] ${offsets[idx % offsets.length]}`}
-                  style={{ '--r': tilts[idx % tilts.length] } as CSSProperties}
-                >
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span
-                        className="h-2 w-2 shrink-0 rounded-full"
-                        style={{ backgroundColor: story.accent }}
-                        aria-hidden="true"
-                      />
-                      <span className="font-mono-code text-[10px] tracking-[0.06em] text-[var(--text-muted)] uppercase">
-                        {story.eyebrow[lang]}
+            <ul className="divide-y divide-[var(--border-color)]">
+              {SHORT_STORIES.map((story) => (
+                <li key={story.id}>
+                  <button
+                    type="button"
+                    onClick={() => onStartJourney(story)}
+                    className="group flex w-full cursor-pointer items-center gap-4 py-5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-secondary)]"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="font-serif-editorial block text-xl font-medium text-[var(--text-primary)]">
+                        {story.title[lang]}
                       </span>
-                    </div>
-                    <h3 className="font-serif-editorial mt-2 text-lg font-medium text-[var(--text-primary)]">
-                      {story.title[lang]}
-                    </h3>
-                    <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
-                      {story.subtitle[lang]}
-                    </p>
-                  </div>
-                  <span className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-[var(--text-secondary)] transition-colors group-hover:text-[var(--text-primary)]">
-                    <span>{t('Explore', 'Explorar', 'Открыть')}</span>
-                    <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-                  </span>
-                </button>
-              );
-            })}
+                      <span className="mt-1 block text-[15px] leading-relaxed text-[var(--text-secondary)]">
+                        {story.subtitle[lang]}
+                      </span>
+                    </span>
+                    <ArrowRight
+                      className="h-5 w-5 shrink-0 text-[var(--text-muted)] transition-all group-hover:translate-x-1 group-hover:text-[var(--accent-lineage)]"
+                      aria-hidden="true"
+                    />
+                  </button>
+                </li>
+              ))}
+            </ul>
           </div>
         </section>
 
-        {/* ACT 6 — Four Ways to Read Phylogeny (Tilted Desk Composition + Mobile Snap Carousel) */}
-        <section className="border-b border-[var(--border-color)] py-14 sm:py-20">
+        {/* Four Ways to Read Phylogeny (Tilted Desk Composition + Mobile Snap Carousel) */}
+        <section className="py-14 sm:py-20">
           <div className="mb-8 flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
             <div>
-              <p className="font-mono-code text-[11px] font-medium tracking-[0.12em] text-[var(--accent-lineage)] uppercase">
-                {t('Interactive lenses', 'Vistas interactivas', 'Режимы визуализации')}
-              </p>
-              <h2 className="font-serif-editorial mt-1.5 text-3xl font-medium tracking-[-0.025em] text-[var(--text-primary)] sm:text-[2.35rem]">
+              <h2 className="font-serif-editorial text-3xl font-medium tracking-[-0.025em] text-[var(--text-primary)] sm:text-[2.35rem]">
                 {t(
                   'Four ways to read the same family',
                   'Cuatro formas de leer la misma familia',
@@ -2236,17 +1817,13 @@ export function PanoramaView({
                   <Canopy3DIcon className="h-4 w-4" />
                 </span>
               </div>
-              <p className="mt-1.5 flex-1 text-xs leading-relaxed text-[var(--text-secondary)] dark:text-[#b7bfc4]">
+              <p className="mt-1.5 flex-1 text-sm leading-relaxed text-[var(--text-secondary)] dark:text-[#b7bfc4]">
                 {t(
-                  'Orbit a sculptural 3D tree with rising sap, almond leaves, camera presets, and gyroscope comparison rings.',
-                  'Orbita un árbol escultórico 3D con savia animada, copas desplegables y anillos de ancestro común.',
-                  'Вращайте объёмное 3D-древо с потоком частиц, раскрывающимися кронами и кольцами общего предка.',
+                  'Walk around it like a real tree and open its branches.',
+                  'Gira alrededor como en un árbol de verdad y abre sus ramas.',
+                  'Обойдите его, как настоящее дерево, и раскройте ветви.',
                 )}
               </p>
-              <span className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-[#b45309] dark:text-[#e8b85c]">
-                <span>{t('Open 3D Canopy', 'Abrir en 3D', 'Открыть 3D')}</span>
-                <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-              </span>
             </button>
 
             {/* 2D Living Tree */}
@@ -2277,17 +1854,13 @@ export function PanoramaView({
                   <OrganicBranchIcon className="h-4 w-4" />
                 </span>
               </div>
-              <p className="mt-1.5 flex-1 text-xs leading-relaxed text-[var(--text-secondary)]">
+              <p className="mt-1.5 flex-1 text-sm leading-relaxed text-[var(--text-secondary)]">
                 {t(
-                  'Organic upward canopy with tapered branches, blooming subfamilies, and live sap-flow lineages.',
-                  'Copa orgánica hacia arriba con ramas cónicas, subfamilias que florecen y linajes animados.',
-                  'Органическая крона с сужающимися ветвями, раскрывающимися подсемьями и живой подсветкой линий.',
+                  'The same tree drawn flat, easy to take in.',
+                  'El mismo árbol en plano, fácil de abarcar.',
+                  'То же дерево на плоскости: легко охватить взглядом.',
                 )}
               </p>
-              <span className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-lineage)]">
-                <span>{t('Open Living Tree', 'Abrir árbol vivo', 'Открыть древо')}</span>
-                <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-              </span>
             </button>
 
             {/* Cladogram */}
@@ -2331,17 +1904,13 @@ export function PanoramaView({
                   <CladogramCombIcon className="h-4 w-4" />
                 </span>
               </div>
-              <p className="mt-1.5 flex-1 text-xs leading-relaxed text-[var(--text-secondary)]">
+              <p className="mt-1.5 flex-1 text-sm leading-relaxed text-[var(--text-secondary)]">
                 {t(
-                  'Classic left-to-right taxonomic chart with curved or orthogonal branches, aligned leaves, and ISO codes.',
-                  'Diagrama taxonómico clásico de izquierda a derecha con ramas curvas u ortogonales y códigos ISO.',
-                  'Классическая схема слева направо с изогнутыми или прямоугольными ветвями и кодами ISO.',
+                  'The one linguists use: read it from left to right.',
+                  'El que usan los lingüistas: se lee de izquierda a derecha.',
+                  'Схема лингвистов: читается слева направо.',
                 )}
               </p>
-              <span className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-secondary)]">
-                <span>{t('Open Cladogram', 'Abrir cladograma', 'Открыть кладограмму')}</span>
-                <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-              </span>
             </button>
 
             {/* Radial Wheel */}
@@ -2394,346 +1963,93 @@ export function PanoramaView({
                   <RadialAstrolabeIcon className="h-4 w-4" />
                 </span>
               </div>
-              <p className="mt-1.5 flex-1 text-xs leading-relaxed text-[var(--text-secondary)]">
+              <p className="mt-1.5 flex-1 text-sm leading-relaxed text-[var(--text-secondary)]">
                 {t(
-                  '360° circular layout ideal for spotting the full symmetry of vast families like Austronesian or Atlantic-Congo.',
-                  'Vista circular de 360° ideal para apreciar de un vistazo la amplitud de grandes familias.',
-                  'Круговая раскладка 360° позволяет охватить взглядом всю симметрию крупнейших семей.',
+                  'A whole family in a circle, with the ancestor in the centre.',
+                  'Toda la familia en un círculo, con el ancestro al centro.',
+                  'Вся семья в круге, предок в центре.',
                 )}
               </p>
-              <span className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-[var(--text-primary)]">
-                <span>{t('Open Radial Wheel', 'Abrir vista radial', 'Открыть радиальную')}</span>
-                <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-              </span>
             </button>
           </div>
         </section>
 
-        {/* ACT 7 — Complete World Directory */}
-        <section className="py-12 sm:py-16">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div>
-              <p className="font-mono-code text-[11px] font-medium tracking-[0.12em] text-[var(--accent-lineage)] uppercase">
-                {t('Complete catalog', 'Catálogo completo', 'Полный каталог')}
-              </p>
-              <h2 className="font-serif-editorial mt-1.5 text-2xl font-medium tracking-tight text-[var(--text-primary)] sm:text-[2rem]">
-                {t('All families and isolates', 'Todas las familias y aisladas', 'Все семьи и изоляты')}
-              </h2>
-              <p className="mt-1 text-sm text-[var(--text-secondary)]">
-                {t(
-                  `${formatNumber(filteredRoots.length)} matching ${filteredRoots.length === 1 ? 'entry' : 'entries'} from Glottolog ${meta.version}.`,
-                  `${formatNumber(filteredRoots.length)} ${filteredRoots.length === 1 ? 'resultado' : 'resultados'} en Glottolog ${meta.version}.`,
-                  `Найдено ${formatNumber(filteredRoots.length)} ${pluralRu(filteredRoots.length, 'запись', 'записи', 'записей')} из Glottolog ${meta.version}.`,
-                )}
-              </p>
-            </div>
-
-            {/* Search & Sort Controls */}
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <div className="relative">
-                <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
-                <input
-                  type="search"
-                  value={localQuery}
-                  onChange={(e) => setLocalQuery(e.target.value)}
-                  placeholder={t(
-                    'Filter by name, ISO, or region…',
-                    'Filtrar por nombre, ISO o región…',
-                    'Фильтр по названию, ISO или региону…',
-                  )}
-                  aria-label={t('Filter catalog', 'Filtrar catálogo', 'Фильтр каталога')}
-                  className="h-9 w-full rounded-lg border border-[var(--border-color)] bg-[var(--bg-panel)] pr-3 pl-9 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-secondary)] focus:outline-none sm:w-64"
-                />
-              </div>
-
-              <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as SortOption)}
-                aria-label={t('Sort directory', 'Ordenar directorio', 'Сортировка каталога')}
-                className="h-9 cursor-pointer rounded-lg border border-[var(--border-color)] bg-[var(--bg-panel)] px-3 text-xs font-medium text-[var(--text-primary)] focus:border-[var(--accent-secondary)] focus:outline-none"
-              >
-                <option value="languages">
-                  {t('Most languages', 'Más lenguas', 'По числу языков')}
-                </option>
-                <option value="speakers">
-                  {t('Most speakers', 'Más hablantes', 'По числу носителей')}
-                </option>
-                <option value="depth">
-                  {t('Deepest tree', 'Mayor profundidad', 'По глубине дерева')}
-                </option>
-                <option value="subfamilies">
-                  {t('Most subfamilies', 'Más subfamilias', 'По числу подсемей')}
-                </option>
-                <option value="alpha">
-                  {t('Alphabetical (A–Z)', 'Alfabético (A–Z)', 'По алфавиту (A–Z)')}
-                </option>
-              </select>
-            </div>
-          </div>
-
-          {/* Kind Tabs + Active Macroarea Badge */}
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-color)] pb-3">
-            <div className="flex flex-wrap items-center gap-1" role="tablist">
-              {(
-                [
-                  { id: 'all', label: t('All', 'Todas', 'Все'), count: tabCounts.all },
-                  { id: 'family', label: t('Families', 'Familias', 'Семьи'), count: tabCounts.family },
-                  { id: 'isolate', label: t('Isolates', 'Aisladas', 'Изоляты'), count: tabCounts.isolate },
-                  ...(showSpecial
-                    ? [{ id: 'special' as DirectoryTab, label: t('Special', 'Especiales', 'Особые'), count: tabCounts.special }]
-                    : []),
-                ] as { id: DirectoryTab; label: string; count: number }[]
-              ).map((tab) => {
-                const active = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-medium transition-colors ${
-                      active
-                        ? 'bg-[var(--text-primary)] text-[var(--bg-canvas)]'
-                        : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    <span>{tab.label}</span>
-                    <span
-                      className={`font-mono-code text-[10px] ${
-                        active ? 'opacity-80' : 'text-[var(--text-muted)]'
-                      }`}
-                    >
-                      {formatNumber(tab.count)}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {selectedMacroarea !== 'all' && (
-              <button
-                type="button"
-                onClick={() => setSelectedMacroarea('all')}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-color)] bg-[var(--bg-panel)] px-3 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
-              >
-                <span
-                  className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: getMacroareaColor(selectedMacroarea, isDark) }}
-                />
-                <span>{getMacroareaName(selectedMacroarea, lang)}</span>
-                <span className="text-[var(--text-muted)]">×</span>
-              </button>
-            )}
-          </div>
-
-          {/* Directory Cards Grid */}
-          {visibleRoots.length === 0 ? (
-            <div className="py-16 text-center">
-              <p className="font-serif-editorial text-lg text-[var(--text-primary)]">
-                {t(
-                  'No matching families or isolates found.',
-                  'No se encontraron familias ni lenguas aisladas.',
-                  'Подходящих семей или изолятов не найдено.',
-                )}
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setLocalQuery('');
-                  setSelectedMacroarea('all');
-                  setActiveTab('all');
-                }}
-                className="mt-3 inline-flex cursor-pointer items-center rounded-lg border border-[var(--border-color)] bg-[var(--bg-panel)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
-              >
-                {t('Reset filters', 'Restablecer filtros', 'Сбросить фильтры')}
-              </button>
-            </div>
-          ) : (
-            <>
-              <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {visibleRoots.map((root) => {
-                  const macroColor = getMacroareaColor(root.macroarea, isDark);
-                  return (
-                    <article
-                      key={root.id}
-                      className="flex flex-col justify-between rounded-xl border border-[var(--border-color)] bg-[var(--bg-panel)] p-4 transition-colors hover:border-[var(--text-muted)]/60"
-                    >
-                      <div>
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <h3 className="font-serif-editorial truncate text-base font-medium text-[var(--text-primary)]">
-                              {nameOf(root)}
-                            </h3>
-                            {(nameOf(root) !== root.name || root.endonym) && (
-                              <p className="truncate text-[11px] text-[var(--text-muted)] italic">
-                                {nameOf(root) !== root.name ? root.name : root.endonym}
-                              </p>
-                            )}
-                          </div>
-                          <span className="font-mono-code shrink-0 text-[10px] text-[var(--text-muted)]">
-                            {root.iso ?? root.id}
-                          </span>
-                        </div>
-
-                        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[var(--text-secondary)]">
-                          <span className="inline-flex items-center gap-1">
-                            <span
-                              className="h-2 w-2 rounded-full"
-                              style={{ backgroundColor: macroColor }}
-                              aria-hidden="true"
-                            />
-                            {getMacroareaName(root.macroarea, lang)}
-                          </span>
-                          <span>·</span>
-                          <span>
-                            {formatLevelLabel(
-                              root.kind === 'isolate' ? 'l' : 'f',
-                              true,
-                              root.kind,
-                              lang,
-                            )}
-                          </span>
-                        </div>
-
-                        <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-[var(--border-color)]/70 pt-2.5 text-[11px]">
-                          <div>
-                            <dd className="font-mono-code font-medium text-[var(--text-primary)]">
-                              {formatNumber(root.languageCount)}
-                            </dd>
-                            <dt className="text-[10px] text-[var(--text-muted)]">
-                              {t('Langs', 'Lenguas', 'Языки')}
-                            </dt>
-                          </div>
-                          <div>
-                            <dd className="font-mono-code font-medium text-[var(--text-primary)]">
-                              {root.speakerCount > 0
-                                ? formatSpeakerCompact(root.speakerCount, lang)
-                                : '—'}
-                            </dd>
-                            <dt className="text-[10px] text-[var(--text-muted)]">
-                              {t('Speakers', 'Hablantes', 'Носители')}
-                            </dt>
-                          </div>
-                          {sortBy === 'subfamilies' ? (
-                            <div>
-                              <dd className="font-mono-code font-medium text-[var(--text-primary)]">
-                                {formatNumber(root.subfamilyCount)}
-                              </dd>
-                              <dt className="text-[10px] text-[var(--text-muted)]">
-                                {t('Subfam.', 'Subfam.', 'Подсем.')}
-                              </dt>
-                            </div>
-                          ) : (
-                            <div>
-                              <dd className="font-mono-code font-medium text-[var(--text-primary)]">
-                                {root.maxDepth}
-                              </dd>
-                              <dt className="text-[10px] text-[var(--text-muted)]">
-                                {t('Depth', 'Prof.', 'Глуб.')}
-                              </dt>
-                            </div>
-                          )}
-                        </dl>
-                      </div>
-
-                      <div className="mt-3.5 grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          onClick={() => onOpenFamily(root.id, 'tree3d')}
-                          className="inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--bg-subtle)]/85 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent-lineage)]/65 hover:bg-[var(--accent-lineage)]/10"
-                        >
-                          <Canopy3DIcon className="h-3.5 w-3.5 text-[var(--accent-lineage)]" />
-                          <span>{t('3D Tree', 'Árbol 3D', '3D')}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onOpenFamily(root.id, 'organic')}
-                          className="inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[var(--border-color)] bg-transparent text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
-                        >
-                          <OrganicBranchIcon className="h-3.5 w-3.5 text-[#1F7A5A]" />
-                          <span>2D</span>
-                        </button>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-
-              {remainingCount > 0 && (
-                <div className="mt-7 flex justify-center">
-                  <button
-                    type="button"
-                    onClick={() => setVisibleLimit((prev) => prev + PAGE_SIZE)}
-                    className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[var(--border-color)] bg-[var(--bg-panel)] px-5 py-2.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"
-                  >
-                    <span>{t('Show more', 'Mostrar más', 'Показать ещё')}</span>
-                    <span className="font-mono-code text-[11px] text-[var(--text-muted)]">
-                      ({formatNumber(remainingCount)}{' '}
-                      {t('remaining', 'restantes', 'осталось')})
-                    </span>
-                  </button>
-                </div>
-              )}
-            </>
-          )}
-        </section>
+        <FamilyIndex
+          roots={roots}
+          totalLanguages={meta.totalLanguages}
+          showSpecial={showSpecial}
+          isDark={isDark}
+          onOpenFamily={(rootId) => onOpenFamily(rootId, 'tree3d')}
+        />
 
         {/* Academic footer */}
         <footer className="mt-4 border-t border-[var(--border-color)] pt-7 pb-10">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div className="max-w-3xl space-y-3">
-              <div>
-                <p className="font-serif-editorial text-sm font-medium text-[var(--text-primary)]">
-                  Glottolog {meta.version} — Max Planck Institute for Evolutionary Anthropology
-                </p>
-                <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
-                  {meta.citation}
-                </p>
-                <p className="mt-1 text-[11px] text-[var(--text-muted)]">
-                  {t(
-                    `Phylogeny, macroareas, geography, AES vitality, and MED documentation depth · Release ${meta.releaseDate}`,
-                    `Filogenia, macroáreas, geografía, vitalidad AES y documentación MED · Edición ${meta.releaseDate}`,
-                    `Филогения, макрорегионы, география, сохранность AES и глубина документации MED · Выпуск ${meta.releaseDate}`,
-                  )}
-                </p>
-                {meta.totalNonLanguageEntries ? (
+            <details className="group max-w-3xl">
+              <summary className="flex min-h-8 cursor-pointer list-none items-center gap-1.5 text-sm text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent-secondary)] [&::-webkit-details-marker]:hidden">
+                {t(
+                  `Data: Glottolog ${meta.version} and LinguaMeta. How to cite them`,
+                  `Datos: Glottolog ${meta.version} y LinguaMeta. Cómo citarlos`,
+                  `Данные: Glottolog ${meta.version} и LinguaMeta. Как цитировать`,
+                )}
+                <ChevronDown
+                  className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180"
+                  aria-hidden="true"
+                />
+              </summary>
+              <div className="mt-4 space-y-3">
+                <div>
+                  <p className="font-serif-editorial text-sm font-medium text-[var(--text-primary)]">
+                    Glottolog {meta.version} — Max Planck Institute for Evolutionary Anthropology
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
+                    {meta.citation}
+                  </p>
                   <p className="mt-1 text-[11px] text-[var(--text-muted)]">
                     {t(
-                      `The total of ${formatNumber(meta.totalLanguages)} languages leaves out ${formatNumber(meta.totalNonLanguageEntries)} retired, unattested, artificial, or speech-register entries.`,
-                      `El total de ${formatNumber(meta.totalLanguages)} lenguas deja fuera ${formatNumber(meta.totalNonLanguageEntries)} entradas retiradas, no atestiguadas, artificiales o de registros de habla.`,
-                      `В общее число языков (${formatNumber(meta.totalLanguages)}) не входят исключённые, незасвидетельствованные и искусственные языки и речевые регистры (всего ${formatNumber(meta.totalNonLanguageEntries)}).`,
+                      `Phylogeny, macroareas, geography, AES vitality, and MED documentation depth · Release ${meta.releaseDate}`,
+                      `Filogenia, macroáreas, geografía, vitalidad AES y documentación MED · Edición ${meta.releaseDate}`,
+                      `Филогения, макрорегионы, география, сохранность AES и глубина документации MED · Выпуск ${meta.releaseDate}`,
                     )}
                   </p>
-                ) : null}
-              </div>
-
-              {meta.enrichmentSource && (
-                <div className="border-t border-[var(--border-color)]/70 pt-2.5">
-                  <p className="font-serif-editorial text-sm font-medium text-[var(--text-primary)]">
-                    {meta.enrichmentSource}
-                  </p>
-                  {meta.enrichmentCitation && (
-                    <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
-                      {meta.enrichmentCitation}
+                  {meta.totalNonLanguageEntries ? (
+                    <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+                      {t(
+                        `The total of ${formatNumber(meta.totalLanguages)} languages leaves out ${formatNumber(meta.totalNonLanguageEntries)} retired, unattested, artificial, or speech-register entries.`,
+                        `El total de ${formatNumber(meta.totalLanguages)} lenguas deja fuera ${formatNumber(meta.totalNonLanguageEntries)} entradas retiradas, no atestiguadas, artificiales o de registros de habla.`,
+                        `В общее число языков (${formatNumber(meta.totalLanguages)}) не входят исключённые, незасвидетельствованные и искусственные языки и речевые регистры (всего ${formatNumber(meta.totalNonLanguageEntries)}).`,
+                      )}
                     </p>
-                  )}
-                  <p className="mt-1 text-[11px] text-[var(--text-muted)]">
-                    {meta.languagesWithSpeakersCount
-                      ? t(
-                          `Estimated L1+L2 speaker counts (${formatNumber(meta.languagesWithSpeakersCount)} of ${formatNumber(meta.totalLanguages)} languages), native endonyms, writing systems, official status, and Wikidata links.`,
-                          `Estimaciones L1+L2 de hablantes (${formatNumber(meta.languagesWithSpeakersCount)} de ${formatNumber(meta.totalLanguages)} lenguas), endónimos nativos, sistemas de escritura, estatus oficial y enlaces a Wikidata.`,
-                          `Оценки числа носителей L1+L2 (${formatNumber(meta.languagesWithSpeakersCount)} из ${formatNumber(meta.totalLanguages)} языков), самоназвания, системы письма, официальный статус и ссылки на Викиданные.`,
-                        )
-                      : t(
-                          'Estimated L1+L2 speaker counts, native endonyms, writing systems, official status, and Wikidata links.',
-                          'Estimaciones L1+L2 de hablantes, endónimos nativos, sistemas de escritura, estatus oficial y enlaces a Wikidata.',
-                          'Оценки числа носителей L1+L2, самоназвания, системы письма, официальный статус и ссылки на Викиданные.',
-                        )}
-                  </p>
+                  ) : null}
                 </div>
-              )}
-            </div>
+
+                {meta.enrichmentSource && (
+                  <div className="border-t border-[var(--border-color)]/70 pt-2.5">
+                    <p className="font-serif-editorial text-sm font-medium text-[var(--text-primary)]">
+                      {meta.enrichmentSource}
+                    </p>
+                    {meta.enrichmentCitation && (
+                      <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
+                        {meta.enrichmentCitation}
+                      </p>
+                    )}
+                    <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+                      {meta.languagesWithSpeakersCount
+                        ? t(
+                            `Estimated L1+L2 speaker counts (${formatNumber(meta.languagesWithSpeakersCount)} of ${formatNumber(meta.totalLanguages)} languages), native endonyms, writing systems, official status, and Wikidata links.`,
+                            `Estimaciones L1+L2 de hablantes (${formatNumber(meta.languagesWithSpeakersCount)} de ${formatNumber(meta.totalLanguages)} lenguas), endónimos nativos, sistemas de escritura, estatus oficial y enlaces a Wikidata.`,
+                            `Оценки числа носителей L1+L2 (${formatNumber(meta.languagesWithSpeakersCount)} из ${formatNumber(meta.totalLanguages)} языков), самоназвания, системы письма, официальный статус и ссылки на Викиданные.`,
+                          )
+                        : t(
+                            'Estimated L1+L2 speaker counts, native endonyms, writing systems, official status, and Wikidata links.',
+                            'Estimaciones L1+L2 de hablantes, endónimos nativos, sistemas de escritura, estatus oficial y enlaces a Wikidata.',
+                            'Оценки числа носителей L1+L2, самоназвания, системы письма, официальный статус и ссылки на Викиданные.',
+                          )}
+                    </p>
+                  </div>
+                )}
+              </div>
+            </details>
 
             <button
               type="button"

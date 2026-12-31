@@ -15,27 +15,6 @@ interface IconProps {
   size?: number;
 }
 
-/** Botanical laurel branch SVG for the Glottolog 5.4 / Max Planck credential emblem. */
-export function LaurelWreath({
-  side,
-  className = '',
-}: {
-  side: 'left' | 'right';
-  className?: string;
-}) {
-  return (
-    <svg
-      viewBox="0 0 48 100"
-      fill="currentColor"
-      aria-hidden="true"
-      className={className}
-      style={side === 'right' ? { transform: 'scaleX(-1)' } : undefined}
-    >
-      <path d="M36.5 85.9C35.5 91.9 29.0 94.6 22.5 92.7C25.4 87.2 31.6 83.8 36.5 85.9ZM37.2 84.1C31.9 83.6 29.2 78.2 30.5 72.5C35.3 74.7 38.6 79.8 37.2 84.1ZM24.9 78.1C22.1 83.2 15.4 83.5 10.2 79.7C14.6 75.8 21.2 74.7 24.9 78.1ZM26.1 76.8C21.6 74.7 20.9 69.0 23.9 64.3C27.5 67.8 28.8 73.4 26.1 76.8ZM16.8 66.9C12.5 70.5 6.5 68.5 3.2 63.3C8.4 61.3 14.6 62.6 16.8 66.9ZM18.3 66.2C15.0 62.7 16.4 57.4 20.6 54.3C22.6 58.6 21.9 64.1 18.3 66.2ZM13.2 53.5C8.2 55.3 3.5 51.4 2.4 45.7C7.7 45.7 12.7 49.0 13.2 53.5ZM14.8 53.4C13.0 49.2 16.0 45.0 20.9 43.6C21.2 48.2 18.7 52.7 14.8 53.4ZM14.4 39.8C9.4 39.7 6.5 34.8 7.3 29.2C12.0 31.0 15.5 35.6 14.4 39.8ZM15.9 40.1C15.7 35.8 19.8 33.0 24.6 33.4C23.4 37.6 19.6 40.9 15.9 40.1ZM20.4 27.4C16.0 25.7 15.0 20.3 17.5 15.6C21.2 18.7 22.8 24.0 20.4 27.4ZM21.7 28.2C22.9 24.3 27.4 23.1 31.5 25.0C29.1 28.3 24.7 30.0 21.7 28.2ZM30.3 17.8C27.0 14.8 27.9 9.8 31.7 6.6C33.9 10.5 33.5 15.6 30.3 17.8Z" />
-    </svg>
-  );
-}
-
 /** Custom 3D Living Canopy emblem: wireframe cube cradling a rising shoot. */
 export function Canopy3DIcon({ className = '', size }: IconProps) {
   return (
@@ -138,30 +117,6 @@ export function RadialAstrolabeIcon({ className = '', size }: IconProps) {
       <circle cx="12" cy="12" r="8.2" strokeDasharray="2.5 2.4" />
       <circle cx="12" cy="12" r="2" fill="currentColor" stroke="none" />
       <path d="M12 12V4.2M12 12l6.6-3.8M12 12l5.8 5.6M12 12l-6.4 4.2M12 12 6.2 6.8" />
-    </svg>
-  );
-}
-
-/** Custom Lineage Merge / MRCA comparison emblem. */
-export function LineageMergeIcon({ className = '', size }: IconProps) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className={className}
-    >
-      <path d="M5.5 18.5C5.5 12 12 12 12 6.8" />
-      <path d="M18.5 18.5C18.5 12 12 12 12 6.8" />
-      <circle cx="12" cy="5.5" r="2.2" />
-      <circle cx="5.5" cy="19" r="1.7" fill="currentColor" stroke="none" />
-      <circle cx="18.5" cy="19" r="1.7" fill="currentColor" stroke="none" />
     </svg>
   );
 }
