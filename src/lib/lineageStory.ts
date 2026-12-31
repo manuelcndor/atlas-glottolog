@@ -82,7 +82,7 @@ function tellBranch(node: TreeNode, previous: TreeNode, order: number, lang: UiL
             )
           : order % 2 === 1
             ? pick(
-                `The group narrows: ${now} of those ${before} languages remain.`,
+                `The group narrows: ${now} of those ${before} languages ${node.lc === 1 ? 'remains' : 'remain'}.`,
                 `El grupo se estrecha: ${node.lc === 1 ? 'queda' : 'quedan'} ${now} de esas ${before} lenguas.`,
                 `Группа сужается: ${languages} из ${before}.`,
               )
@@ -144,9 +144,8 @@ export function tellLineage(
         `Всё начинается здесь: от общего предка ${pluralRu(node.lc, 'произошёл', 'произошли', 'произошло')} ${count} ${pluralRu(node.lc, 'язык', 'языка', 'языков')}.`,
       );
     } else if (node.l === 'l' && index > 0) {
-      const arrival = summarizeArrival(node, path, lang);
-      text = `${isLast ? pick('We have arrived.', 'Llegamos.', 'Мы на месте.') : ''} ${arrival}`.trim();
-      if (!text) text = summarizeNode(node, path, rootKind, lang);
+      const arrival = summarizeArrival(node, path, lang) || summarizeNode(node, path, rootKind, lang);
+      text = `${isLast ? pick('We have arrived. ', 'Llegamos. ', 'Мы на месте. ') : ''}${arrival}`;
     } else if (node.l === 'f' && previous && !isLast) {
       text = tellBranch(node, previous, order, lang);
     } else {

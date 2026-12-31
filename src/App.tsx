@@ -1688,7 +1688,7 @@ export function App() {
                   onGoTo={(index) => travelToStop(lineageTour, index, false)}
                   onTogglePlay={() => {
                     if (lineageTour.index >= lineageTour.stops.length - 1) travelToStop(lineageTour, 0, true);
-                    else setLineageTour({ ...lineageTour, playing: !lineageTour.playing });
+                    else setLineageTour({ ...lineageTour, playing: !lineageTour.playing, travelMs: 0 });
                   }}
                   onClose={endLineageTour}
                 />
