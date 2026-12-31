@@ -14,6 +14,7 @@ Interactive 3D and 2D phylogenetic language tree atlas built from **Glottolog 5.
   - **Cladogram (`CladogramView`):** Classic left-to-right taxonomic tree with curved or orthogonal branches.
   - **Radial Wheel (`RadialTreeView`):** 360° circular layout for large families.
 - **Plain-language details panel (`InspectorPanel`):** opens with a short summary built from the dataset (`nodeSummary.ts`) and uses Spanish or Russian names when a reliable one is known (`names.ts`).
+- **Language globe (`landing/LanguageGlobe`):** one light per located language, plus a five-step story that switches them off by AES vitality. Loaded only when the reader gets close; without WebGL the map takes its place.
 - **Editorial Panorama (`PanoramaView`):**
   - Interactive botanical world-tree hero with Matter.js rigid-body script seals (`FloatingScriptTiles`).
   - Scroll-driven phylogenetic relay (`LineageRelaySection`) with MRCA presets (`Spanish ↔ Russian`, `English ↔ Hindi`, `Malagasy ↔ Hawaiian`).
@@ -67,7 +68,7 @@ All four sources are pinned to a fixed version and verified by SHA-256, so the b
 ├── server.js                   # Express production server (serves dist/ + /api/health)
 ├── scripts/
 │   └── build-glottolog-data.mjs # Glottolog 5.4 + LinguaMeta -> public/data/*.json pipeline
-├── public/data/                # Prebuilt overview.json, isolates.json, search-index.json, trees/*.json
+├── public/data/                # Prebuilt overview.json, isolates.json, search-index.json, globe.json, trees/*.json
 └── src/
     ├── App.tsx                 # Top-level view state, URL sync, theme & comparison state
     ├── types/glottolog.ts      # Core data interfaces (TreeNode, RootSummary, DatasetMeta, MedLevel)
@@ -121,4 +122,5 @@ CLOUDSDK_CORE_INTERACTIVE_UX_STYLE=OFF gcloud alpha run deploy atlas-filogenetic
 ## Data Sources & Citations
 
 - **Glottolog 5.4:** Hammarström, Harald & Forkel, Robert & Haspelmath, Martin & Bank, Sebastian. 2026. *Glottolog 5.4.* Leipzig: Max Planck Institute for Evolutionary Anthropology.
+- **Coastlines on the globe:** Natural Earth 1:110m, public domain (`src/lib/landOutline.ts`).
 - **LinguaMeta:** Ritchie, Sandy & van Esch, Daan & Okonkwo, Uche & Vashishth, Shikhar & Drummond, Emily. 2024. *LinguaMeta: Unified Metadata for Thousands of Languages.* LREC-COLING 2024. Google Research.

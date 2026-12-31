@@ -8,6 +8,7 @@
  *   - public/data/isolates.json
  *   - public/data/trees/<rootId>.json (for each root of kind 'family' or 'special')
  *   - public/data/search-index.json
+ *   - public/data/globe.json (one compact row per located language)
  */
 
 import assert from 'node:assert/strict';
@@ -1465,6 +1466,36 @@ async function main() {
     items: searchItems,
   };
 
+  // One compact row per located language, for the globe
+  const globeRootIndex = new Map();
+  const globeItems = [];
+  for (const node of nodes.values()) {
+    if (node.l !== 'l' || node.lat == null || node.lon == null) continue;
+    if (NON_LANGUAGE_ROOT_IDS.has(node.rootId)) continue;
+    if (!globeRootIndex.has(node.rootId)) globeRootIndex.set(node.rootId, globeRootIndex.size);
+    globeItems.push([
+      node.id,
+      node.name,
+      globeRootIndex.get(node.rootId),
+      Math.round(node.lat * 100) / 100,
+      Math.round(node.lon * 100) / 100,
+      node.aes ?? 0,
+      node.macroarea ? (MACROAREA_INDEX.get(node.macroarea) ?? -1) : -1,
+      node.sp ?? 0,
+      node.iso ?? '',
+      spanishDisplayName(node) ?? '',
+    ]);
+  }
+  globeItems.sort((a, b) => a[0].localeCompare(b[0], 'en'));
+  const globeJson = JSON.stringify({
+    macroareas: CANONICAL_MACROAREAS,
+    roots: [...globeRootIndex.keys()].map((id) => {
+      const root = nodes.get(id);
+      return [id, root.name, spanishDisplayName(root) ?? ''];
+    }),
+    items: globeItems,
+  });
+
   // Clean output dirs and write JSON files
   await fs.rm(TREES_DIR, { recursive: true, force: true });
   await fs.mkdir(TREES_DIR, { recursive: true });
@@ -1477,6 +1508,7 @@ async function main() {
     fs.writeFile(path.join(OUT_DIR, 'overview.json'), overviewJson, 'utf8'),
     fs.writeFile(path.join(OUT_DIR, 'isolates.json'), isolatesJson, 'utf8'),
     fs.writeFile(path.join(OUT_DIR, 'search-index.json'), searchIndexJson, 'utf8'),
+    fs.writeFile(path.join(OUT_DIR, 'globe.json'), globeJson, 'utf8'),
   ]);
 
   let largestTree = { id: '', bytes: 0 };
@@ -1521,6 +1553,11 @@ async function main() {
     'Level count sum mismatch'
   );
   assert.equal(searchItems.length, nodes.size, 'search-index items length mismatch');
+
+  assert.ok(
+    globeItems.length >= 7600 && globeItems.length <= totalLanguages,
+    `Unexpected number of located languages: ${globeItems.length}`
+  );
 
   // Re-read generated JSONs for verified target paths & LinguaMeta/MED enrichment checks
   const checkTargets = [
@@ -1622,6 +1659,7 @@ async function main() {
   const budgets = [
     { label: 'overview.json', bytes: overviewBytes, limit: 350 * 1024 },
     { label: 'search-index.json', bytes: searchBytes, limit: 2.8 * 1024 * 1024 },
+    { label: 'globe.json', bytes: Buffer.byteLength(globeJson, 'utf8'), limit: 700 * 1024 },
     { label: `largest tree (${largestTree.id}.json)`, bytes: largestTree.bytes, limit: 1200 * 1024 },
   ];
   const budgetWarnings = [];
@@ -1663,6 +1701,7 @@ async function main() {
   console.log(`  - overview.json: ${formatBytes(overviewBytes)}`);
   console.log(`  - isolates.json: ${formatBytes(isolatesBytes)}`);
   console.log(`  - search-index.json: ${formatBytes(searchBytes)}`);
+  console.log(`  - globe.json: ${formatBytes(Buffer.byteLength(globeJson, 'utf8'))} (${globeItems.length} languages)`);
   console.log(`  - trees/ (${treeFileList.length} files): total ${formatBytes(totalTreeBytes)}`);
   console.log('Top 5 largest trees:');
   for (const tt of topTrees.slice(0, 5)) {
