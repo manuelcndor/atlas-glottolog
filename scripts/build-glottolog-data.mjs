@@ -134,6 +134,9 @@ const MACRO_METADATA_DEFAULTS = {
 };
 
 // Wrong values in the pinned LinguaMeta file, cleared before the join.
+// Glottolog only gives Serbia; LinguaMeta lists the rest under Bosnian, Croatian and Montenegrin
+const EXTRA_COUNTRIES = { sout1528: ['BA', 'HR', 'ME'] };
+
 const LINGUAMETA_ERRATA = [
   { code: 'als', field: 'endonym', wrong: 'Schwyzertüütsch' }, // Swiss German name on Tosk Albanian
   { code: 'lvs', field: 'endonym', wrong: 'Стандард Латвиан' }, // Latvian is not written in Cyrillic
@@ -991,7 +994,10 @@ async function main() {
     const rawMacros = cldf ? parseMacroareas(cldf.Macroarea) : [];
     const cldfCountries = cldf ? parseCountries(cldf.Countries, /[;]+/) : [];
     const langCountries = parseCountries(row.country_ids, /\s+/);
-    const countries = cldfCountries.length > 0 ? cldfCountries : langCountries;
+    const sourceCountries = cldfCountries.length > 0 ? cldfCountries : langCountries;
+    const countries = EXTRA_COUNTRIES[id]
+      ? [...new Set([...sourceCountries, ...EXTRA_COUNTRIES[id]])].sort()
+      : sourceCountries;
 
     const cldfLat = cldf ? parseNumberOrNull(cldf.Latitude) : null;
     const cldfLon = cldf ? parseNumberOrNull(cldf.Longitude) : null;
@@ -1321,6 +1327,14 @@ async function main() {
     }
   }
 
+  // First alias, except for branches, which read better as "Lenguas eslavas" than "Eslavas"
+  function spanishDisplayName(node) {
+    const aliases = SPANISH_ALIASES[node.id]?.split('|');
+    if (!aliases) return null;
+    const plural = node.l === 'f' && node.parentId ? aliases.find((a) => a.startsWith('lenguas ')) : null;
+    return plural ? `L${plural.slice(1)}` : aliases[0];
+  }
+
   // Build slim TreeNode representation
   function toTreeNode(node) {
     const out = {
@@ -1341,6 +1355,8 @@ async function main() {
       out.gs = node.groupSpeakers;
     }
     if (node.endonym) out.en = node.endonym;
+    const spanishName = spanishDisplayName(node);
+    if (spanishName) out.es = spanishName;
     if (node.writingSystems.length > 0) out.ws = node.writingSystems;
     if (node.official.length > 0) out.of = node.official;
     if (node.wikidataId) out.wd = node.wikidataId;

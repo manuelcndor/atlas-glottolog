@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
   Calendar,
@@ -27,13 +27,14 @@ import {
   formatCountryName,
   formatLevelLabel,
   formatScriptName,
-  formatSpeakerCompact,
   getAesMeta,
   getMacroareaColor,
   getMacroareaName,
   getMedMeta,
   parseOfficialTag,
 } from '../lib/theme';
+import { getDisplayName } from '../lib/names';
+import { formatSpeakersInWords, summarizeNode } from '../lib/nodeSummary';
 import { collectGeoPoints } from '../lib/treeUtils';
 import type { AesLevel, MedLevel, RootKind, TreeNode } from '../types/glottolog';
 import { WorldMiniMap } from './WorldMiniMap';
@@ -131,9 +132,21 @@ export function InspectorPanel({
     return () => document.removeEventListener('keydown', handleKey);
   }, [isOpen, onClose]);
 
+  const summary = useMemo(
+    () => (isOpen ? summarizeNode(node, lineagePath, familyRootKind, lang) : ''),
+    [isOpen, node, lineagePath, familyRootKind, lang],
+  );
+
   if (!isOpen) return null;
 
   const isRoot = node.id === familyRootId;
+  const displayName = getDisplayName(node, lang);
+  const otherNames = [node.n, node.en].filter(
+    (name, idx, all): name is string =>
+      Boolean(name) &&
+      name!.toLowerCase() !== displayName.toLowerCase() &&
+      all.findIndex((other) => other?.toLowerCase() === name!.toLowerCase()) === idx,
+  );
   const levelLabel = formatLevelLabel(node.l, isRoot, familyRootKind, lang);
   const categoryLabel = formatCategoryLabel(node.k, lang);
   const aesMeta = getAesMeta(node.aes, isDark, lang);
@@ -141,7 +154,9 @@ export function InspectorPanel({
   const macroColor = getMacroareaColor(node.m, isDark);
   const mapAccentColor = accentColor ?? (node.l === 'f' ? '#2563A6' : '#C04A2E');
   const familyGeoPoints = familyRoot ? collectGeoPoints(familyRoot, 220, node.id) : [];
-  const selectedGeoPoints = collectGeoPoints(node, 100, node.id);
+  const selectedGeoPoints = collectGeoPoints(node, 100, node.id).map((pt) =>
+    pt.id === node.id ? { ...pt, name: displayName } : pt,
+  );
   const hasVisibleChildren = Boolean(node.ch && node.ch.length > 0);
   const canFocusSubtree =
     node.l === 'f' && hasVisibleChildren && node.id !== activeTreeRootId;
@@ -188,9 +203,9 @@ export function InspectorPanel({
 
       <aside
         aria-label={t(
-          `Phylogenetic details for ${node.n}`,
-          `Ficha filogenética de ${node.n}`,
-          `Филогенетическая справка: ${node.n}`,
+          `Details for ${displayName}`,
+          `Ficha de ${displayName}`,
+          `Справка: ${displayName}`,
         )}
         className="fixed inset-y-0 right-0 z-50 flex w-[min(340px,92vw)] shrink-0 flex-col border-l border-[var(--border-color)] bg-[var(--bg-panel)] shadow-2xl lg:static lg:z-auto lg:h-full lg:w-[340px] lg:shadow-none"
       >
@@ -209,7 +224,9 @@ export function InspectorPanel({
               >
                 {levelLabel}
               </span>
-              {categoryLabel &&
+              {node.l !== 'f' &&
+                node.k !== 'Spoken L1 Language' &&
+                categoryLabel &&
                 categoryLabel.toLowerCase() !== levelLabel.toLowerCase() && (
                   <span className="inline-flex items-center rounded border border-[var(--border-color)] bg-[var(--bg-canvas)] px-1.5 py-0.5 text-[10px] text-[var(--text-secondary)]">
                     {categoryLabel}
@@ -217,11 +234,11 @@ export function InspectorPanel({
                 )}
             </div>
             <h2 className="font-serif-editorial mt-2 text-[1.5rem] leading-[1.15] font-medium text-[var(--text-primary)]">
-              {node.n}
+              {displayName}
             </h2>
-            {node.en && (
+            {otherNames.length > 0 && (
               <p className="mt-0.5 text-sm text-[var(--text-secondary)] italic">
-                {node.en}
+                {otherNames.join(' · ')}
               </p>
             )}
           </div>
@@ -238,113 +255,46 @@ export function InspectorPanel({
 
         {/* Scrollable content */}
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4">
-          {node.desc && (
-            <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-              {node.desc}
-            </p>
+          {summary && (
+            <p className="text-[13.5px] leading-relaxed text-[var(--text-primary)]">{summary}</p>
           )}
-          {/* Copyable identifiers */}
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-2">
-            <div className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-subtle)]/55 px-3 py-2">
-              <div className="text-[10px] font-medium tracking-[0.04em] text-[var(--text-muted)] uppercase">
-                Glottocode
-              </div>
-              <div className="mt-1 flex items-center justify-between gap-1">
-                <span className="font-mono-code text-xs font-medium text-[var(--text-primary)]">
-                  {node.id}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => copyCode(node.id, 'glotto')}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded px-1 py-0.5 text-[10px] text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-panel)] hover:text-[var(--text-primary)]"
-                  title={t('Copy Glottocode', 'Copiar Glottocode', 'Копировать Glottocode')}
-                >
-                  {copiedKey === 'glotto' ? (
-                    <>
-                      <Check className="h-3 w-3 text-[var(--accent-secondary)]" />
-                      <span className="text-[var(--accent-secondary)]">
-                        {t('Copied', 'Copiado', 'Скопировано')}
-                      </span>
-                    </>
-                  ) : (
-                    <Copy className="h-3 w-3" />
-                  )}
-                </button>
-              </div>
+          {lang === 'en' && node.desc && (
+            <p className="text-xs leading-relaxed text-[var(--text-secondary)]">{node.desc}</p>
+          )}
+          {/* Branch contents */}
+          {node.l === 'f' && (
+            <div>
+              <h3 className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-muted)] uppercase">
+                {t('What it contains', 'Qué contiene', 'Что в неё входит')}
+              </h3>
+              <dl className="mt-2 grid grid-cols-3 divide-x divide-[var(--border-color)] overflow-hidden rounded-lg border border-[var(--border-color)] bg-[var(--bg-canvas)]">
+                <div className="px-2 py-2.5 text-center">
+                  <dd className="font-mono-code text-sm font-medium text-[var(--text-primary)]">
+                    {formatNumber(node.fc)}
+                  </dd>
+                  <dt className="mt-0.5 text-[10px] text-[var(--text-muted)]">
+                    {t('Subfamilies', 'Subfamilias', 'Подсемьи')}
+                  </dt>
+                </div>
+                <div className="px-2 py-2.5 text-center">
+                  <dd className="font-mono-code text-sm font-medium text-[var(--text-primary)]">
+                    {formatNumber(node.lc)}
+                  </dd>
+                  <dt className="mt-0.5 text-[10px] text-[var(--text-muted)]">
+                    {t('Languages', 'Lenguas', 'Языки')}
+                  </dt>
+                </div>
+                <div className="px-2 py-2.5 text-center">
+                  <dd className="font-mono-code text-sm font-medium text-[var(--text-primary)]">
+                    {formatNumber(node.dc)}
+                  </dd>
+                  <dt className="mt-0.5 text-[10px] text-[var(--text-muted)]">
+                    {t('Dialects', 'Dialectos', 'Диалекты')}
+                  </dt>
+                </div>
+              </dl>
             </div>
-
-            {node.iso ? (
-              <div className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-subtle)]/55 px-3 py-2">
-                <div className="text-[10px] font-medium tracking-[0.04em] text-[var(--text-muted)] uppercase">
-                  ISO 639-3
-                </div>
-                <div className="mt-1 flex items-center justify-between gap-1">
-                  <span className="font-mono-code text-xs font-medium text-[var(--text-primary)]">
-                    {node.iso}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => copyCode(node.iso!, 'iso')}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded px-1 py-0.5 text-[10px] text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-panel)] hover:text-[var(--text-primary)]"
-                    title={t('Copy ISO 639-3 code', 'Copiar código ISO 639-3', 'Копировать код ISO 639-3')}
-                  >
-                    {copiedKey === 'iso' ? (
-                      <>
-                        <Check className="h-3 w-3 text-[var(--accent-secondary)]" />
-                        <span className="text-[var(--accent-secondary)]">
-                          {t('Copied', 'Copiado', 'Скопировано')}
-                        </span>
-                      </>
-                    ) : (
-                      <Copy className="h-3 w-3" />
-                    )}
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="rounded-lg border border-dashed border-[var(--border-color)] px-3 py-2">
-                <div className="text-[10px] font-medium tracking-[0.04em] text-[var(--text-muted)] uppercase">
-                  ISO 639-3
-                </div>
-                <div className="mt-1 text-xs text-[var(--text-muted)]">
-                  {t('Unassigned', 'No asignado', 'Не назначен')}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Clade metrics */}
-          <div>
-            <h3 className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-muted)] uppercase">
-              {t('Clade scope', 'Alcance del clado', 'Состав клады')}
-            </h3>
-            <dl className="mt-2 grid grid-cols-3 divide-x divide-[var(--border-color)] overflow-hidden rounded-lg border border-[var(--border-color)] bg-[var(--bg-canvas)]">
-              <div className="px-2 py-2.5 text-center">
-                <dd className="font-mono-code text-sm font-medium text-[var(--text-primary)]">
-                  {formatNumber(node.fc)}
-                </dd>
-                <dt className="mt-0.5 text-[10px] text-[var(--text-muted)]">
-                  {t('Subfamilies', 'Subfamilias', 'Подсемьи')}
-                </dt>
-              </div>
-              <div className="px-2 py-2.5 text-center">
-                <dd className="font-mono-code text-sm font-medium text-[var(--text-primary)]">
-                  {formatNumber(node.lc)}
-                </dd>
-                <dt className="mt-0.5 text-[10px] text-[var(--text-muted)]">
-                  {t('Languages', 'Lenguas', 'Языки')}
-                </dt>
-              </div>
-              <div className="px-2 py-2.5 text-center">
-                <dd className="font-mono-code text-sm font-medium text-[var(--text-primary)]">
-                  {formatNumber(node.dc)}
-                </dd>
-                <dt className="mt-0.5 text-[10px] text-[var(--text-muted)]">
-                  {t('Dialects', 'Dialectos', 'Диалекты')}
-                </dt>
-              </div>
-            </dl>
-          </div>
+          )}
 
           {/* Estimated Speakers (LinguaMeta L1+L2) */}
           {node.sp && node.sp > 0 ? (
@@ -354,24 +304,33 @@ export function InspectorPanel({
                   <Users className="h-3.5 w-3.5 shrink-0" />
                   {t('Estimated speakers', 'Hablantes estimados', 'Число носителей')}
                 </span>
-                <span className="font-mono-code text-[10px] text-[var(--text-muted)]">
-                  L1+L2 · LinguaMeta
-                </span>
+                <span className="text-[10px] text-[var(--text-muted)]">LinguaMeta</span>
               </div>
               <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                <span className="font-mono-code text-[1.15rem] leading-none font-semibold text-[var(--text-primary)] tabular-nums">
-                  {formatNumber(node.sp)}
+                <span className="text-[1.15rem] leading-none font-semibold text-[var(--text-primary)]">
+                  {formatSpeakersInWords(node.sp, lang)}
                 </span>
-                <span className="rounded-full border border-[var(--border-color)] bg-[var(--bg-panel)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
-                  ~{formatSpeakerCompact(node.sp, lang)}
-                </span>
+                {node.sp >= 10_000 && (
+                  <span className="font-mono-code text-[10.5px] text-[var(--text-muted)] tabular-nums">
+                    {formatNumber(node.sp)}
+                  </span>
+                )}
               </div>
+              {node.l !== 'f' && (
+                <p className="mt-2 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                  {t(
+                    'Counts people who use it as a first or second language.',
+                    'Cuenta a quienes la usan como primera o segunda lengua.',
+                    'Учтены те, для кого язык первый или второй.',
+                  )}
+                </p>
+              )}
               {node.l === 'f' && node.spc != null && node.spc > 0 && (
                 <p className="mt-2 text-[11px] leading-relaxed text-[var(--text-secondary)]">
                   {t(
-                    `Combined L1+L2 estimates across ${formatNumber(node.spc)} of ${formatNumber(node.lc)} languages (multilingual speakers may be counted in multiple languages).`,
-                    `Suma de estimaciones L1+L2 en ${formatNumber(node.spc)} de ${formatNumber(node.lc)} lenguas (hablantes multilingües pueden figurar en varias).`,
-                    `Сумма оценок L1+L2 по ${formatNumber(node.spc)} из ${formatNumber(node.lc)} языков (многоязычные носители учитываются в каждом языке).`,
+                    `Sum of ${formatNumber(node.spc)} of its ${formatNumber(node.lc)} languages, as a first or second language. Someone who speaks several is counted once in each.`,
+                    `Suma de ${formatNumber(node.spc)} de sus ${formatNumber(node.lc)} lenguas, como primera o segunda lengua. Quien habla varias cuenta en cada una.`,
+                    `Сумма по ${formatNumber(node.spc)} из ${formatNumber(node.lc)} языков как первому или второму. Кто говорит на нескольких, учтён в каждом.`,
                   )}
                 </p>
               )}
@@ -416,7 +375,7 @@ export function InspectorPanel({
             <div className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-subtle)]/40 p-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-semibold tracking-[0.05em] text-[var(--text-muted)] uppercase">
-                  {t('AES Vitality', 'Vitalidad AES', 'Сохранность AES')}
+                  {t('How alive is it?', '¿Qué tan viva está?', 'Насколько он жив?')}
                 </span>
                 <span
                   className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium"
@@ -425,7 +384,6 @@ export function InspectorPanel({
                     color: aesMeta.color,
                   }}
                 >
-                  <span className="font-mono-code text-[10px]">{aesMeta.level}/6</span>
                   <span>{aesMeta.label}</span>
                 </span>
               </div>
@@ -439,7 +397,7 @@ export function InspectorPanel({
                 aria-valuetext={`${aesMeta.level}/6: ${aesMeta.label}`}
               >
                 {AES_LEVELS.map((seg) => {
-                  const active = seg <= aesMeta.level;
+                  const active = seg === aesMeta.level;
                   const segColor = isDark ? AES_META[seg].dark : AES_META[seg].light;
                   const segLabel =
                     lang === 'ru'
@@ -461,6 +419,11 @@ export function InspectorPanel({
                 })}
               </div>
 
+              <div className="mt-1 flex justify-between text-[10px] text-[var(--text-muted)]">
+                <span>{t('Safe', 'Segura', 'Стабилен')}</span>
+                <span>{t('Extinct', 'Extinta', 'Вымер')}</span>
+              </div>
+
               <p className="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">
                 {aesMeta.description}
               </p>
@@ -469,21 +432,21 @@ export function InspectorPanel({
             node.l !== 'f' && (
               <div className="rounded-lg border border-dashed border-[var(--border-color)] px-3 py-2 text-xs text-[var(--text-muted)]">
                 {t(
-                  'No AES vitality assessment recorded.',
-                  'Sin evaluación de vitalidad AES registrada.',
-                  'Оценка сохранности AES отсутствует.',
+                  'No one has assessed how alive it is yet.',
+                  'Aún no se ha evaluado qué tan viva está.',
+                  'Состояние языка пока не оценено.',
                 )}
               </div>
             )
           )}
 
           {/* Glottolog Documentation Depth (MED) */}
-          {medMeta && (
+          {medMeta && node.l !== 'f' && (
             <div className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-subtle)]/40 p-3">
               <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
                 <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-semibold tracking-[0.05em] text-[var(--text-muted)] uppercase">
                   <BookOpen className="h-3.5 w-3.5 shrink-0" />
-                  {t('Documentation (MED)', 'Documentación (MED)', 'Документация (MED)')}
+                  {t('How well studied', 'Cuánto se ha estudiado', 'Насколько изучен')}
                 </span>
                 <span
                   className="inline-flex max-w-full items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium"
@@ -492,7 +455,6 @@ export function InspectorPanel({
                     color: medMeta.color,
                   }}
                 >
-                  <span className="font-mono-code shrink-0 text-[10px]">{medMeta.bars}/5</span>
                   <span className="truncate">{medMeta.label}</span>
                 </span>
               </div>
@@ -540,7 +502,7 @@ export function InspectorPanel({
                 selectedPoints={selectedGeoPoints}
                 accentColor={mapAccentColor}
                 isDark={isDark}
-                focusLabel={node.n}
+                focusLabel={displayName}
                 title={t('Geographic location', 'Ubicación geográfica', 'Географическое положение')}
                 onSelectNodeId={(targetId) => {
                   if (!familyRoot) return;
@@ -563,14 +525,13 @@ export function InspectorPanel({
             countries.length > 0 ||
             writingSystems.length > 0 ||
             officialEntries.length > 0 ||
-            (node.lat != null && node.lon != null) ||
             periodLabel) && (
             <div className="space-y-3 border-t border-[var(--border-color)] pt-4">
               {node.m && (
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <span className="inline-flex items-center gap-1.5 text-[var(--text-muted)]">
                     <Globe2 className="h-3.5 w-3.5 shrink-0" />
-                    {t('Macroarea', 'Macro-área', 'Макрорегион')}
+                    {t('Region', 'Región', 'Регион')}
                   </span>
                   <span className="inline-flex items-center gap-1.5 font-medium text-[var(--text-primary)]">
                     <span
@@ -583,23 +544,11 @@ export function InspectorPanel({
                 </div>
               )}
 
-              {node.lat != null && node.lon != null && (
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="inline-flex items-center gap-1.5 text-[var(--text-muted)]">
-                    <MapPin className="h-3.5 w-3.5 shrink-0" />
-                    {t('Coordinates', 'Coordenadas', 'Координаты')}
-                  </span>
-                  <span className="font-mono-code text-[11px] text-[var(--text-primary)]">
-                    {formatCoordinates(node.lat, node.lon, lang)}
-                  </span>
-                </div>
-              )}
-
               {periodLabel && (
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <span className="inline-flex items-center gap-1.5 text-[var(--text-muted)]">
                     <Calendar className="h-3.5 w-3.5 shrink-0" />
-                    {t('Documentation', 'Documentación', 'Документация')}
+                    {t('Written records', 'Testimonios escritos', 'Памятники')}
                   </span>
                   <span className="font-mono-code text-[11px] text-[var(--text-primary)]">
                     {periodLabel}
@@ -699,10 +648,10 @@ export function InspectorPanel({
           )}
 
           {/* Full ancestral lineage */}
-          {lineagePath.length > 0 && (
+          {lineagePath.length > 1 && (
             <div className="border-t border-[var(--border-color)] pt-4">
               <h3 className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-muted)] uppercase">
-                {t('Ancestral lineage', 'Linaje ancestral', 'Родословная')} ({lineagePath.length})
+                {t('Where it comes from', 'De dónde viene', 'Откуда он происходит')} ({lineagePath.length})
               </h3>
               <ol className="relative mt-2.5 space-y-0.5">
                 {lineagePath.map((ancestor, idx) => {
@@ -735,7 +684,9 @@ export function InspectorPanel({
                           }`}
                           aria-hidden="true"
                         />
-                        <span className="min-w-0 flex-1 truncate">{ancestor.n}</span>
+                        <span className="min-w-0 flex-1 truncate" title={ancestor.n}>
+                          {getDisplayName(ancestor, lang)}
+                        </span>
                         {!isCurrent && (
                           <ChevronRight className="h-3 w-3 shrink-0 text-[var(--text-muted)] opacity-0 transition-opacity group-hover:opacity-100" />
                         )}
@@ -746,6 +697,92 @@ export function InspectorPanel({
               </ol>
             </div>
           )}
+
+          {/* Identifiers for specialists */}
+          <div className="space-y-2.5 border-t border-[var(--border-color)] pt-4">
+            <h3 className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-muted)] uppercase">
+              {t('Reference codes', 'Códigos de referencia', 'Справочные коды')}
+            </h3>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-2">
+              <div className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-subtle)]/55 px-3 py-2">
+                <div className="text-[10px] font-medium tracking-[0.04em] text-[var(--text-muted)] uppercase">
+                  Glottocode
+                </div>
+                <div className="mt-1 flex items-center justify-between gap-1">
+                  <span className="font-mono-code text-xs font-medium text-[var(--text-primary)]">
+                    {node.id}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => copyCode(node.id, 'glotto')}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded px-1 py-0.5 text-[10px] text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-panel)] hover:text-[var(--text-primary)]"
+                    title={t('Copy Glottocode', 'Copiar Glottocode', 'Копировать Glottocode')}
+                  >
+                    {copiedKey === 'glotto' ? (
+                      <>
+                        <Check className="h-3 w-3 text-[var(--accent-secondary)]" />
+                        <span className="text-[var(--accent-secondary)]">
+                          {t('Copied', 'Copiado', 'Скопировано')}
+                        </span>
+                      </>
+                    ) : (
+                      <Copy className="h-3 w-3" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {node.iso ? (
+                <div className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-subtle)]/55 px-3 py-2">
+                  <div className="text-[10px] font-medium tracking-[0.04em] text-[var(--text-muted)] uppercase">
+                    ISO 639-3
+                  </div>
+                  <div className="mt-1 flex items-center justify-between gap-1">
+                    <span className="font-mono-code text-xs font-medium text-[var(--text-primary)]">
+                      {node.iso}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => copyCode(node.iso!, 'iso')}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded px-1 py-0.5 text-[10px] text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-panel)] hover:text-[var(--text-primary)]"
+                      title={t('Copy ISO 639-3 code', 'Copiar código ISO 639-3', 'Копировать код ISO 639-3')}
+                    >
+                      {copiedKey === 'iso' ? (
+                        <>
+                          <Check className="h-3 w-3 text-[var(--accent-secondary)]" />
+                          <span className="text-[var(--accent-secondary)]">
+                            {t('Copied', 'Copiado', 'Скопировано')}
+                          </span>
+                        </>
+                      ) : (
+                        <Copy className="h-3 w-3" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-lg border border-dashed border-[var(--border-color)] px-3 py-2">
+                  <div className="text-[10px] font-medium tracking-[0.04em] text-[var(--text-muted)] uppercase">
+                    ISO 639-3
+                  </div>
+                  <div className="mt-1 text-xs text-[var(--text-muted)]">
+                    {t('Unassigned', 'No asignado', 'Не назначен')}
+                  </div>
+                </div>
+              )}
+            </div>
+            {node.lat != null && node.lon != null && (
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="inline-flex items-center gap-1.5 text-[var(--text-muted)]">
+                    <MapPin className="h-3.5 w-3.5 shrink-0" />
+                    {t('Coordinates', 'Coordenadas', 'Координаты')}
+                  </span>
+                  <span className="font-mono-code text-[11px] text-[var(--text-primary)]">
+                    {formatCoordinates(node.lat, node.lon, lang)}
+                  </span>
+                </div>
+              )}
+          </div>
         </div>
 
         {/* Footer actions */}
