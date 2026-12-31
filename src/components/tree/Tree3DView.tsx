@@ -1831,12 +1831,17 @@ export function Tree3DView({
     const dir = cameraRef.current.position.clone().sub(controlsRef.current.target);
     if (dir.lengthSq() < 1) dir.set(1, 0.6, 1.2);
     dir.normalize();
-    const focusDist = item.isCollapsed ? 92 : 76;
+    let focusDist = item.isCollapsed ? 92 : 76;
+    if (isAnimatingLineage) {
+      // Step back to show the split being told, and aim above the node to clear the tour card
+      focusDist *= 1.6;
+      target.y += focusDist * 0.12;
+    }
     flyGoalRef.current = {
       pos: target.clone().add(dir.multiplyScalar(focusDist)),
       target,
     };
-  }, [focusVersion, selectedNodeId, layout.nodeById, isSingleLeafRoot]);
+  }, [focusVersion, selectedNodeId, layout.nodeById, isSingleLeafRoot, isAnimatingLineage]);
 
   // Frame a branch the user just opened together with its children and parent
   useEffect(() => {
@@ -2056,7 +2061,7 @@ export function Tree3DView({
       )}
 
       {/* Subtle 3D interaction hint (auto-hides on first drag or click) */}
-      {showHint && !isSingleLeafRoot && (
+      {showHint && !isSingleLeafRoot && !isAnimatingLineage && (
         <div className="pointer-events-none absolute top-3 left-3 z-20 hidden rounded-full border border-[var(--border-color)] bg-[var(--bg-panel)]/85 px-3 py-1 text-[10.5px] font-medium text-[var(--text-secondary)] shadow-sm backdrop-blur-md sm:inline-flex">
           {t(
             'Drag to orbit · Scroll to zoom · Click a crown or name to go in',

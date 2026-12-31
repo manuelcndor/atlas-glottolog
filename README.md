@@ -13,6 +13,7 @@ Interactive 3D and 2D phylogenetic language tree atlas built from **Glottolog 5.
   - **2D Organic Tree (`OrganicTreeView`):** Upward canopy with tapered branches and animated lineage playback.
   - **Cladogram (`CladogramView`):** Classic left-to-right taxonomic tree with curved or orthogonal branches.
   - **Radial Wheel (`RadialTreeView`):** 360° circular layout for large families.
+- **Narrated lineage tour (`LineageTourCard`):** “Recorrer” grows a language's lineage and pauses at the splits that matter to tell what separated there (`lineageStory.ts`); it can be paused, stepped and replayed in the four tree lenses.
 - **Plain-language details panel (`InspectorPanel`):** opens with a short summary built from the dataset (`nodeSummary.ts`) and uses Spanish or Russian names when a reliable one is known (`names.ts`).
 - **Language globe (`landing/LanguageGlobe`):** one light per located language, plus a five-step story that switches them off by AES vitality. Loaded only when the reader gets close; without WebGL the map takes its place.
 - **Editorial Panorama (`PanoramaView`):**

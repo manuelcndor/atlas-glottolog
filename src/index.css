@@ -202,6 +202,20 @@
   animation: branch-sprout 340ms ease-out both;
 }
 
+/* Guided lineage tour: the current segment fills while its text is on screen */
+@keyframes atlas-tour-fill {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+.atlas-tour-fill {
+  animation: atlas-tour-fill var(--tour-ms) linear both;
+}
+
 @keyframes map-beacon {
   0% {
     transform: scale(0.75);

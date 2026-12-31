@@ -3,7 +3,7 @@ import { pluralRu, type UiLang } from './i18n';
 import { getDisplayName, getLocalizedName } from './names';
 import { formatCountryName } from './theme';
 
-const NUMBER_LOCALES: Record<UiLang, string> = { en: 'en-US', es: 'es-419', ru: 'ru-RU' };
+export const NUMBER_LOCALES: Record<UiLang, string> = { en: 'en-US', es: 'es-419', ru: 'ru-RU' };
 
 /** A branch above this size is too broad to call its members close relatives. */
 const CLOSE_RELATIVES_MAX = 40;
@@ -52,7 +52,7 @@ function nameInText(node: TreeNode, lang: UiLang): string {
 }
 
 /** Bare names, since lists often mix Spanish names with English-only ones. */
-function listNames(nodes: TreeNode[], lang: UiLang): string {
+export function listNames(nodes: TreeNode[], lang: UiLang): string {
   return joinList(
     nodes.map((n) => {
       const localized = getLocalizedName(n, lang);
@@ -62,13 +62,13 @@ function listNames(nodes: TreeNode[], lang: UiLang): string {
   );
 }
 
-function familyInText(root: TreeNode, lang: UiLang): string {
+export function familyInText(root: TreeNode, lang: UiLang): string {
   const localized = getLocalizedName(root, lang);
   if (!localized) return root.n;
   return lang === 'es' ? localized.toLowerCase() : localized;
 }
 
-function collectLanguages(root: TreeNode): TreeNode[] {
+export function collectLanguages(root: TreeNode): TreeNode[] {
   const out: TreeNode[] = [];
   const stack = [root];
   while (stack.length > 0) {
@@ -81,7 +81,7 @@ function collectLanguages(root: TreeNode): TreeNode[] {
 
 const bySpeakers = (a: TreeNode, b: TreeNode) => (b.sp ?? 0) - (a.sp ?? 0);
 /** Languages with a curated name are the ones readers are most likely to recognize. */
-const byFamiliarity = (a: TreeNode, b: TreeNode) =>
+export const byFamiliarity = (a: TreeNode, b: TreeNode) =>
   Number(Boolean(b.es)) - Number(Boolean(a.es)) || bySpeakers(a, b);
 
 function closestRelatives(node: TreeNode, lineage: TreeNode[]) {
@@ -124,6 +124,35 @@ const VITALITY: Partial<Record<AesLevel, Record<UiLang, string>>> = {
     ru: 'Людей, для которых он родной, больше не известно.',
   },
 };
+
+function speakersSentence(node: TreeNode, lang: UiLang): string {
+  const count = node.sp ?? 0;
+  const isSign = node.k === 'Sign Language';
+  const people = formatPeople(count, lang);
+  if (lang === 'es') return `La ${isSign ? 'usa' : 'habla'}${count === 1 ? '' : 'n'} ${people}.`;
+  if (lang === 'ru') return `Число ${isSign ? 'пользователей' : 'говорящих'}: ${people}.`;
+  return `It is ${isSign ? 'used' : 'spoken'} by ${people}.`;
+}
+
+function relativesSentence(node: TreeNode, lineage: TreeNode[], lang: UiLang): string | null {
+  const relatives = closestRelatives(node, lineage);
+  if (!relatives) return null;
+  const pick = (en: string, es: string, ru: string) => (lang === 'es' ? es : lang === 'ru' ? ru : en);
+  const names = listNames(relatives.shown, lang);
+  if (relatives.total === 1) {
+    return pick(`Its closest living relative: ${names}.`, `Su pariente vivo más cercano: ${names}.`, `Ближайший живой родственник: ${names}.`);
+  }
+  return relatives.total > relatives.shown.length
+    ? pick(`Among its closest living relatives: ${names}.`, `Entre sus parientes vivos más cercanos: ${names}.`, `Среди ближайших живых родственников: ${names}.`)
+    : pick(`Its closest living relatives: ${names}.`, `Sus parientes vivos más cercanos: ${names}.`, `Ближайшие живые родственники: ${names}.`);
+}
+
+/** The two facts that close a lineage: who speaks the language and who is nearest to it. */
+export function summarizeArrival(node: TreeNode, lineage: TreeNode[], lang: UiLang): string {
+  const speakers =
+    node.aes === 6 ? VITALITY[6]?.[lang] : node.sp ? speakersSentence(node, lang) : null;
+  return [speakers, relativesSentence(node, lineage, lang)].filter(Boolean).join(' ');
+}
 
 function summarizeLanguage(
   node: TreeNode,
@@ -183,14 +212,7 @@ function summarizeLanguage(
   }
   if (node.aes !== 6) {
     if (node.sp) {
-      const people = formatPeople(node.sp, lang);
-      out.push(
-        pick(
-          `It is ${isSign ? 'used' : 'spoken'} by ${people}.`,
-          `La ${isSign ? 'usa' : 'habla'}${node.sp === 1 ? '' : 'n'} ${people}.`,
-          `Число ${isSign ? 'пользователей' : 'говорящих'}: ${people}.`,
-        ),
-      );
+      out.push(speakersSentence(node, lang));
     }
     if (countries.length > 0 && node.k !== 'Artificial Language') {
       const few = countries.length <= 4;
@@ -211,18 +233,8 @@ function summarizeLanguage(
   if (vitality) out.push(vitality);
 
   if (rootKind !== 'isolate') {
-    const relatives = closestRelatives(node, lineage);
-    if (relatives) {
-      const names = listNames(relatives.shown, lang);
-      const partial = relatives.total > relatives.shown.length;
-      out.push(
-        relatives.total === 1
-          ? pick(`Its closest living relative: ${names}.`, `Su pariente vivo más cercano: ${names}.`, `Ближайший живой родственник: ${names}.`)
-          : partial
-            ? pick(`Among its closest living relatives: ${names}.`, `Entre sus parientes vivos más cercanos: ${names}.`, `Среди ближайших живых родственников: ${names}.`)
-            : pick(`Its closest living relatives: ${names}.`, `Sus parientes vivos más cercanos: ${names}.`, `Ближайшие живые родственники: ${names}.`),
-      );
-    }
+    const relatives = relativesSentence(node, lineage, lang);
+    if (relatives) out.push(relatives);
   }
   return out;
 }

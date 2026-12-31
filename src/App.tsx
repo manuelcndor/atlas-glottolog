@@ -17,6 +17,7 @@ import {
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { GlobalSearch } from './components/GlobalSearch';
 import { HeaderBar } from './components/HeaderBar';
+import { LineageTourCard } from './components/LineageTourCard';
 import { InspectorPanel } from './components/InspectorPanel';
 import { LineageBreadcrumbs } from './components/LineageBreadcrumbs';
 import { PanoramaView, type PanoramaJourney } from './components/PanoramaView';
@@ -34,6 +35,7 @@ import {
   serializeTreeToNewick,
 } from './lib/exportUtils';
 import { useLang } from './lib/i18n';
+import { pickLineageStops, readingTimeMs, tellLineage } from './lib/lineageStory';
 import { computeCladeColorMap, getNodeColor } from './lib/theme';
 import {
   collectAllExpandableIds,
@@ -64,6 +66,20 @@ interface ToastMessage {
   id: number;
   text: string;
   tone: 'info' | 'success';
+}
+
+interface LineageTour {
+  path: TreeNode[];
+  /** Positions in `path` where the tour pauses to tell something */
+  stops: number[];
+  index: number;
+  playing: boolean;
+  /** Time the tree takes to grow up to the current stop */
+  travelMs: number;
+}
+
+function prefersReducedMotion(): boolean {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 interface PendingTreeTarget {
@@ -170,7 +186,8 @@ export function App() {
   });
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [activeDiscovery, setActiveDiscovery] = useState<CuratedDiscovery | null>(null);
-  const [isAnimatingLineage, setIsAnimatingLineage] = useState(false);
+  const [lineageTour, setLineageTour] = useState<LineageTour | null>(null);
+  const isAnimatingLineage = lineageTour !== null;
 
   const toastIdRef = useRef(1);
   const loadedRetryRef = useRef(0);
@@ -199,7 +216,7 @@ export function App() {
       window.clearTimeout(timer);
     }
     lineageTimersRef.current = [];
-    setIsAnimatingLineage(false);
+    setLineageTour(null);
   }, []);
 
   useEffect(() => {
@@ -211,6 +228,38 @@ export function App() {
     };
   }, []);
 
+  /** Grows the tree from one stop of the tour to another, opening every branch in between. */
+  const travelToStop = useCallback((tour: LineageTour, index: number, playing: boolean) => {
+    for (const timer of lineageTimersRef.current) {
+      window.clearTimeout(timer);
+    }
+    lineageTimersRef.current = [];
+
+    const { path, stops } = tour;
+    const target = stops[index];
+    const from = index > tour.index ? stops[tour.index] : target - 1;
+    const steps = Math.max(1, target - from);
+    const stepMs = prefersReducedMotion() ? 0 : Math.min(420, 2100 / steps);
+    const show = (position: number) => {
+      const opened = path.slice(0, Math.max(1, position)).filter((node) => node.ch?.length);
+      setExpandedIds(new Set(opened.map((node) => node.id)));
+      setSelectedNodeId(path[position].id);
+      if (position === 0) setFitVersion((v) => v + 1);
+      else setFocusVersion((v) => v + 1);
+    };
+
+    setLineageTour({ ...tour, index, playing, travelMs: (steps - 1) * stepMs });
+    if (steps === 1 || stepMs === 0) {
+      show(target);
+      return;
+    }
+    show(from + 1);
+    for (let position = from + 2; position <= target; position += 1) {
+      const delay = (position - from - 1) * stepMs;
+      lineageTimersRef.current.push(window.setTimeout(() => show(position), delay));
+    }
+  }, []);
+
   const runLineageAnimation = useCallback(
     (treeRoot: TreeNode, targetId: string) => {
       stopLineageAnimation();
@@ -220,37 +269,11 @@ export function App() {
         setFocusVersion((v) => v + 1);
         return;
       }
-
-      setIsAnimatingLineage(true);
-      const startExpanded = new Set<string>();
-      if (treeRoot.ch && treeRoot.ch.length > 0) {
-        startExpanded.add(treeRoot.id);
-      }
-      setExpandedIds(startExpanded);
-      setSelectedNodeId(path[0].id);
-      setFitVersion((v) => v + 1);
-
-      const stepMs = 420;
-      const expandedProgress = new Set<string>(startExpanded);
-      for (let i = 1; i < path.length; i += 1) {
-        const ancestorToOpen = path[i - 1];
-        const stepNode = path[i];
-        const isFinal = i === path.length - 1;
-        const timer = window.setTimeout(() => {
-          if (ancestorToOpen.ch && ancestorToOpen.ch.length > 0) {
-            expandedProgress.add(ancestorToOpen.id);
-          }
-          setExpandedIds(new Set(expandedProgress));
-          setSelectedNodeId(stepNode.id);
-          setFocusVersion((v) => v + 1);
-          if (isFinal) {
-            setIsAnimatingLineage(false);
-          }
-        }, i * stepMs);
-        lineageTimersRef.current.push(timer);
-      }
+      const tour = { path, stops: pickLineageStops(path), index: 0, playing: false, travelMs: 0 };
+      // Without motion the tree would jump on its own, so the reader sets the pace
+      travelToStop(tour, 0, !prefersReducedMotion());
     },
-    [stopLineageAnimation],
+    [stopLineageAnimation, travelToStop],
   );
 
   const pushToast = useCallback((text: string, tone: ToastMessage['tone'] = 'info') => {
@@ -890,14 +913,26 @@ export function App() {
     });
   }, [activeDiscovery, activeView, openFamily]);
 
+  /** Leaves the tour at its destination, so the language the reader chose stays selected. */
+  const endLineageTour = useCallback(() => {
+    if (lineageTour && lineageTour.index < lineageTour.stops.length - 1) {
+      const { path } = lineageTour;
+      const opened = path.slice(0, -1).filter((node) => node.ch?.length);
+      setExpandedIds(new Set(opened.map((node) => node.id)));
+      setSelectedNodeId(path[path.length - 1].id);
+      setFocusVersion((v) => v + 1);
+    }
+    stopLineageAnimation();
+  }, [lineageTour, stopLineageAnimation]);
+
   const handlePlayLineage = useCallback(() => {
-    if (isAnimatingLineage) {
-      stopLineageAnimation();
+    if (lineageTour) {
+      endLineageTour();
       return;
     }
     if (!activeTreeRoot || !selectedNode) return;
     runLineageAnimation(activeTreeRoot, selectedNode.id);
-  }, [isAnimatingLineage, stopLineageAnimation, activeTreeRoot, selectedNode, runLineageAnimation]);
+  }, [lineageTour, endLineageTour, activeTreeRoot, selectedNode, runLineageAnimation]);
 
   const handleSelectView = useCallback(
     (view: AppView) => {
@@ -1266,6 +1301,26 @@ export function App() {
     [activeView, openFamily],
   );
 
+  const tourPath = lineageTour?.path;
+  const tourStops = lineageTour?.stops;
+  const lineageStory = useMemo(() => {
+    if (!tourPath || !tourStops || !filteredFullTree) return [];
+    const stopIds = tourStops.map((position) => tourPath[position].id);
+    const lineage = getAncestorPath(filteredFullTree, stopIds[stopIds.length - 1]);
+    return tellLineage(lineage, stopIds, activeRootSummary?.kind ?? 'family', lang);
+  }, [tourPath, tourStops, filteredFullTree, activeRootSummary?.kind, lang]);
+  const currentStop = lineageTour ? lineageStory[lineageTour.index] : undefined;
+  const stopDurationMs = lineageTour && currentStop ? lineageTour.travelMs + readingTimeMs(currentStop) : 0;
+
+  useEffect(() => {
+    if (!lineageTour?.playing || !stopDurationMs || lineageTour.index >= lineageTour.stops.length - 1) return;
+    const timer = window.setTimeout(
+      () => travelToStop(lineageTour, lineageTour.index + 1, true),
+      stopDurationMs,
+    );
+    return () => window.clearTimeout(timer);
+  }, [lineageTour, stopDurationMs, travelToStop]);
+
   const renderComparisonBanner = () => {
     if (comparison) {
       return (
@@ -1430,7 +1485,7 @@ export function App() {
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
-          {fullLineagePath.length >= 2 && (
+          {(fullLineagePath.length >= 2 || isAnimatingLineage) && (
             <button
               type="button"
               onClick={handlePlayLineage}
@@ -1524,7 +1579,7 @@ export function App() {
     const familyRootKind = activeRootSummary?.kind ?? 'family';
     const selectedHasChildren = Boolean(selectedNode.ch && selectedNode.ch.length > 0);
     const selectedIsExpanded = expandedIds.has(selectedNode.id);
-    const canPlayLineage = fullLineagePath.length >= 2;
+    const canPlayLineage = fullLineagePath.length >= 2 || isAnimatingLineage;
 
     const treeProps = {
       root: activeTreeRoot,
@@ -1621,8 +1676,26 @@ export function App() {
               )}
             </ErrorBoundary>
 
+            {lineageTour && lineageStory.length > 0 && (
+              <div className="pointer-events-none absolute inset-x-3 top-3 z-30 flex justify-center">
+                <LineageTourCard
+                  stops={lineageStory}
+                  index={lineageTour.index}
+                  isPlaying={lineageTour.playing}
+                  durationMs={stopDurationMs}
+                  accentColor={activeCladeColor ?? 'var(--accent-lineage)'}
+                  onGoTo={(index) => travelToStop(lineageTour, index, false)}
+                  onTogglePlay={() => {
+                    if (lineageTour.index >= lineageTour.stops.length - 1) travelToStop(lineageTour, 0, true);
+                    else setLineageTour({ ...lineageTour, playing: !lineageTour.playing });
+                  }}
+                  onClose={endLineageTour}
+                />
+              </div>
+            )}
+
             {/* Mobile floating pill for selected node (< lg when Inspector is closed) */}
-            {!inspectorOpen && (
+            {!inspectorOpen && !lineageTour && (
               <div className="pointer-events-none fixed inset-x-3 bottom-[4.1rem] z-20 flex justify-center lg:hidden">
                 <div
                   className="pointer-events-auto flex max-w-full items-center gap-1.5 rounded-full border border-[var(--border-color)] py-1.5 pr-1.5 pl-3 shadow-lg backdrop-blur-md"
