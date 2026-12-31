@@ -375,6 +375,29 @@ export function InspectorPanel({
                   )}
                 </p>
               )}
+              {node.gs && (
+                <p className="mt-2 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                  {node.gs[1] === node.sp
+                    ? t(
+                        `LinguaMeta records this figure under “${node.gs[0]}”.`,
+                        `LinguaMeta registra esta cifra en la entrada «${node.gs[0]}».`,
+                        `В LinguaMeta эта оценка указана для записи «${node.gs[0]}».`,
+                      )
+                    : t(
+                        `Derived: LinguaMeta’s joint figure for “${node.gs[0]}” (${formatNumber(node.gs[1])}) minus the other languages in the group that have their own estimate.`,
+                        `Derivado: cifra conjunta de LinguaMeta para «${node.gs[0]}» (${formatNumber(node.gs[1])}) menos las demás lenguas del grupo con estimación propia.`,
+                        `Расчёт: общая оценка LinguaMeta для «${node.gs[0]}» (${formatNumber(node.gs[1])}) за вычетом других языков группы с собственной оценкой.`,
+                      )}
+                </p>
+              )}
+            </div>
+          ) : node.gs ? (
+            <div className="rounded-lg border border-dashed border-[var(--border-color)] px-3 py-2 text-xs leading-relaxed text-[var(--text-secondary)]">
+              {t(
+                `LinguaMeta only gives a joint figure for “${node.gs[0]}”: ${formatNumber(node.gs[1])} speakers, with no breakdown by language.`,
+                `LinguaMeta solo da una cifra conjunta para «${node.gs[0]}»: ${formatNumber(node.gs[1])} hablantes, sin desglose por lengua.`,
+                `LinguaMeta даёт только общую оценку для «${node.gs[0]}»: ${formatNumber(node.gs[1])}, без разбивки по языкам.`,
+              )}
             </div>
           ) : (
             node.l === 'l' && (
