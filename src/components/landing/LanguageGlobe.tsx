@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Pause, Play, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { loadGlobe } from '../../lib/dataClient';
-import { useLang } from '../../lib/i18n';
+import { pluralRu, useLang, type UiLang } from '../../lib/i18n';
 import { getLocalizedName } from '../../lib/names';
 import { formatSpeakersInWords } from '../../lib/nodeSummary';
 import { AES_META, getAesMeta, getMacroareaColor, getMacroareaName } from '../../lib/theme';
@@ -43,6 +43,22 @@ function toNode(id: string, name: string, level: 'f' | 'l', iso: string, es: str
   return { id, n: name, l: level, iso: iso || undefined, es: es || undefined } as TreeNode;
 }
 
+function formatSpeakerLabel(count: number, lang: UiLang): string {
+  const amount = formatSpeakersInWords(count, lang);
+  if (lang === 'es') {
+    if (count === 1) return '1 hablante';
+    return `${amount} ${/mill[oó]n/i.test(amount) ? 'de hablantes' : 'hablantes'}`;
+  }
+  if (lang === 'ru') {
+    const noun =
+      count < 10_000
+        ? pluralRu(Number(count.toPrecision(3)), 'носитель', 'носителя', 'носителей')
+        : 'носителей';
+    return `${amount} ${noun}`;
+  }
+  return `${amount} ${count === 1 ? 'speaker' : 'speakers'}`;
+}
+
 export default function LanguageGlobe({
   selectedMacroarea,
   onOpenLanguage,
@@ -59,6 +75,7 @@ export default function LanguageGlobe({
 
   const stageRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<GlobeScene | null>(null);
+  const hasFilteredAreaRef = useRef(false);
   const onUnavailableRef = useRef(onUnavailable);
   onUnavailableRef.current = onUnavailable;
 
@@ -123,7 +140,13 @@ export default function LanguageGlobe({
     sceneRef.current?.setMacroarea(macroareaIndex);
     setSelected(null);
     const view = MACROAREA_VIEW[selectedMacroarea];
-    if (view) sceneRef.current?.flyTo(...view);
+    if (view) {
+      hasFilteredAreaRef.current = true;
+      sceneRef.current?.flyTo(...view);
+    } else if (hasFilteredAreaRef.current) {
+      hasFilteredAreaRef.current = false;
+      sceneRef.current?.flyTo(12, 20, 3.35);
+    }
   }, [ready, macroareaIndex, selectedMacroarea]);
 
   useEffect(() => {
@@ -244,7 +267,11 @@ export default function LanguageGlobe({
       setPlaying(false);
       return;
     }
-    if (step >= LAST_STEP) setStep(0);
+    if (step >= LAST_STEP) {
+      setStep(0);
+    } else {
+      setStep((s) => Math.min(LAST_STEP, s + 1));
+    }
     setPlaying(true);
   };
 
@@ -328,13 +355,10 @@ export default function LanguageGlobe({
             )}
             <p className="mt-1 text-xs text-[#c3ccd6]">
               {selectedInfo.family}
-              {selectedItem[7] > 0 && (
+              {selectedItem[7] > 0 && selectedItem[5] !== 6 && (
                 <>
                   {' · '}
-                  {formatSpeakersInWords(selectedItem[7], lang)}{' '}
-                  {/mill[oó]n/i.test(formatSpeakersInWords(selectedItem[7], lang)) && lang === 'es'
-                    ? 'de hablantes'
-                    : t('speakers', 'hablantes', 'носителей')}
+                  {formatSpeakerLabel(selectedItem[7], lang)}
                 </>
               )}
             </p>
@@ -466,11 +490,19 @@ export default function LanguageGlobe({
             'Это способ увидеть риск, а не прогноз.',
           )}
           {levelCounts[0] > 0 &&
-            ` ${t(
-              `${formatNumber(levelCounts[0])} without vitality data only count in the first step.`,
-              `${formatNumber(levelCounts[0])} sin dato de vitalidad solo cuentan en el primer paso.`,
-              `Языки без данных о сохранности (${formatNumber(levelCounts[0])}) учтены только на первом шаге.`,
-            )}`}
+            ` ${
+              levelCounts[0] === 1
+                ? t(
+                    '1 without vitality data only counts in the first step.',
+                    '1 sin dato de vitalidad solo cuenta en el primer paso.',
+                    '1 язык без данных о сохранности учтён только на первом шаге.',
+                  )
+                : t(
+                    `${formatNumber(levelCounts[0])} without vitality data only count in the first step.`,
+                    `${formatNumber(levelCounts[0])} sin dato de vitalidad solo cuentan en el primer paso.`,
+                    `Языки без данных о сохранности (${formatNumber(levelCounts[0])}) учтены только на первом шаге.`,
+                  )
+            }`}
         </p>
       </div>
     </div>

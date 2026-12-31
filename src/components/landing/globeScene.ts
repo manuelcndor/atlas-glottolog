@@ -67,34 +67,48 @@ function createEarthTexture(): THREE.CanvasTexture {
   }
   ctx.stroke();
 
-  ctx.beginPath();
+  const fillPath = new Path2D();
+  const strokePath = new Path2D();
   for (const ring of LAND_RINGS) {
-    // Rings that cross the 180° meridian (Fiji, Chukotka) are unrolled past the edge and drawn
-    // again on the other side; Antarctica instead runs along the bottom edge on purpose
-    const reachesPole = ring.some((value, i) => i % 2 === 1 && value <= -89);
+    // Rings that cross the 180° meridian (Fiji, Chukotka, Antarctica) are unrolled past the edge
     const lons: number[] = [ring[0]];
     for (let i = 2; i < ring.length; i += 2) {
       let next = ring[i];
-      if (!reachesPole) next -= 360 * Math.round((next - lons[lons.length - 1]) / 360);
+      next -= 360 * Math.round((next - lons[lons.length - 1]) / 360);
       lons.push(next);
     }
+    const wrapsSouthPole = Math.abs(lons[lons.length - 1] - lons[0]) > 350;
     const shifts = [0];
     if (Math.max(...lons) > 180) shifts.push(-360);
     if (Math.min(...lons) < -180) shifts.push(360);
     for (const shift of shifts) {
       lons.forEach((x, i) => {
-        if (i === 0) ctx.moveTo(px(x + shift), py(ring[1]));
-        else ctx.lineTo(px(x + shift), py(ring[i * 2 + 1]));
+        const cx = px(x + shift);
+        const cy = py(ring[i * 2 + 1]);
+        if (i === 0) {
+          fillPath.moveTo(cx, cy);
+          strokePath.moveTo(cx, cy);
+        } else {
+          fillPath.lineTo(cx, cy);
+          strokePath.lineTo(cx, cy);
+        }
       });
-      ctx.closePath();
+      if (wrapsSouthPole) {
+        fillPath.lineTo(px(lons[lons.length - 1] + shift), canvas.height);
+        fillPath.lineTo(px(lons[0] + shift), canvas.height);
+        fillPath.closePath();
+      } else {
+        fillPath.closePath();
+        strokePath.closePath();
+      }
     }
   }
   ctx.fillStyle = '#1a2736';
-  ctx.fill('evenodd');
+  ctx.fill(fillPath, 'evenodd');
   ctx.strokeStyle = '#3a506a';
   ctx.lineWidth = 1.6;
   ctx.lineJoin = 'round';
-  ctx.stroke();
+  ctx.stroke(strokePath);
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -239,7 +253,7 @@ export function createGlobeScene({
           float twinkle = 1.0 + 0.22 * uTwinkle * sin(uTime * (0.8 + aPhase) + aPhase * 40.0);
           float inArea = (uArea < -0.5 || abs(aArea - uArea) < 0.5) ? 1.0 : 0.07;
 
-          vLight = mix(0.09, twinkle * flicker, lit) * facing * inArea;
+          vLight = mix(0.28, twinkle * flicker, lit) * facing * inArea;
           vColor = mix(vec3(0.55, 0.62, 0.72), aColor, lit);
           gl_Position = projectionMatrix * mv;
           gl_PointSize = aSize * mix(0.7, 1.0, lit) * 3.0 * uZoom * uPixelRatio;
