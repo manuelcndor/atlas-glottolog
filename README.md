@@ -14,6 +14,7 @@ Interactive 3D and 2D phylogenetic language tree atlas built from **Glottolog 5.
   - **Cladogram (`CladogramView`):** Classic left-to-right taxonomic tree with curved or orthogonal branches.
   - **Radial Wheel (`RadialTreeView`):** 360° circular layout for large families.
 - **Plain-language details panel (`InspectorPanel`):** opens with a short summary built from the dataset (`nodeSummary.ts`) and uses Spanish or Russian names when a reliable one is known (`names.ts`).
+- **Start with your language (`landing/StartWithYourLanguage`):** suggests languages from the browser's own language list and time zone (never sent anywhere; see `startLanguages.ts`), tells their story and replays their lineage in 3D.
 - **Editorial Panorama (`PanoramaView`):**
   - Interactive botanical world-tree hero with Matter.js rigid-body script seals (`FloatingScriptTiles`).
   - Scroll-driven phylogenetic relay (`LineageRelaySection`) with MRCA presets (`Spanish ↔ Russian`, `English ↔ Hindi`, `Malagasy ↔ Hawaiian`).
