@@ -195,16 +195,16 @@ export function TreeToolbar({
   const { lang, t, formatNumber } = useLang();
   const [legendOpen, setLegendOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
-  const [mobileOptionsOpen, setMobileOptionsOpen] = useState(false);
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const toolbarContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!legendOpen && !exportOpen && !mobileOptionsOpen) return;
+    if (!legendOpen && !exportOpen && !optionsOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setLegendOpen(false);
         setExportOpen(false);
-        setMobileOptionsOpen(false);
+        setOptionsOpen(false);
       }
     };
     const onPointerDown = (event: MouseEvent) => {
@@ -214,7 +214,7 @@ export function TreeToolbar({
       ) {
         setLegendOpen(false);
         setExportOpen(false);
-        setMobileOptionsOpen(false);
+        setOptionsOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -223,7 +223,7 @@ export function TreeToolbar({
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('mousedown', onPointerDown);
     };
-  }, [legendOpen, exportOpen, mobileOptionsOpen]);
+  }, [legendOpen, exportOpen, optionsOpen]);
 
   const levelPalette = isDark ? LEVEL_COLORS.dark : LEVEL_COLORS.light;
   const cladePalette = isDark ? CLADE_PALETTE.dark : CLADE_PALETTE.light;
@@ -316,6 +316,15 @@ export function TreeToolbar({
       </span>
     );
   };
+
+  // The 3D view keeps everyday controls in the bar and the rest in the options panel
+  const is3D = mode === 'tree3d';
+  const colorTextClass = !is3D
+    ? 'hidden xl:inline'
+    : lang === 'ru'
+      ? 'hidden 2xl:inline'
+      : 'hidden min-[1440px]:inline';
+  const wideTextClass = is3D ? 'hidden xl:inline' : 'hidden lg:inline';
 
   const iconButtonClass =
     'inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent-secondary)] disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-[var(--text-secondary)]';
@@ -550,16 +559,18 @@ export function TreeToolbar({
         </div>
       )}
 
-      {/* Mobile Options sheet (< md) */}
-      {mobileOptionsOpen && (
+      {/* Options sheet (< md, and every width in 3D) */}
+      {optionsOpen && (
         <div
           role="region"
           aria-label={t('View options', 'Opciones de visualización', 'Настройки отображения')}
-          className="instrument-console pointer-events-auto w-[min(94vw,400px)] space-y-3 rounded-xl p-3.5 backdrop-blur-md md:hidden"
+          className={`instrument-console pointer-events-auto max-h-[68vh] w-[min(94vw,400px)] space-y-3 overflow-y-auto rounded-xl p-3.5 backdrop-blur-md ${
+            is3D ? 'md:w-[340px] md:self-end' : 'md:hidden'
+          }`}
         >
           <div className="flex items-center justify-between">
             <span className="font-mono-code text-[10.5px] font-medium tracking-[0.08em] text-[var(--text-secondary)] uppercase">
-              {t('Instrument panel', 'Panel de vista', 'Панель вида')}
+              {t('View options', 'Opciones de vista', 'Настройки вида')}
             </span>
             <div className="flex items-center gap-2">
               <span className="font-mono-code text-[10px] text-[var(--text-muted)] tabular-nums">
@@ -567,7 +578,7 @@ export function TreeToolbar({
               </span>
               <button
                 type="button"
-                onClick={() => setMobileOptionsOpen(false)}
+                onClick={() => setOptionsOpen(false)}
                 className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"
                 aria-label={t('Close options', 'Cerrar opciones', 'Закрыть настройки')}
               >
@@ -752,7 +763,7 @@ export function TreeToolbar({
           )}
 
           {/* Pigment Swatch Color Mode */}
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 md:hidden">
             <span className="text-xs text-[var(--text-secondary)]">
               {t('Pigment', 'Pigmento', 'Палитра')}
             </span>
@@ -839,17 +850,17 @@ export function TreeToolbar({
               type="button"
               onClick={() => {
                 onExpandAll();
-                setMobileOptionsOpen(false);
+                setOptionsOpen(false);
               }}
               disabled={!canExpandMore}
-              className="inline-flex h-8 cursor-pointer items-center justify-center gap-1 rounded border border-[var(--border-color)] bg-[var(--bg-subtle)] px-2.5 text-xs font-medium text-[var(--text-primary)] disabled:opacity-40"
+              className="md:hidden inline-flex h-8 cursor-pointer items-center justify-center gap-1 rounded border border-[var(--border-color)] bg-[var(--bg-subtle)] px-2.5 text-xs font-medium text-[var(--text-primary)] disabled:opacity-40"
             >
               <UnfoldVertical className="h-3.5 w-3.5" />
               <span>{t('All', 'Todo', 'Все')}</span>
             </button>
           </div>
 
-          <div className="border-t border-[var(--border-color)]/70 pt-2.5">
+          <div className="border-t border-[var(--border-color)]/70 pt-2.5 md:hidden">
             {renderLegendItems()}
           </div>
         </div>
@@ -919,7 +930,7 @@ export function TreeToolbar({
           <button
             type="button"
             onClick={() => {
-              setMobileOptionsOpen(false);
+              setOptionsOpen(false);
               setExportOpen(false);
               onToggleMap();
             }}
@@ -939,11 +950,11 @@ export function TreeToolbar({
           type="button"
           onClick={() => {
             setExportOpen(false);
-            setMobileOptionsOpen((prev) => !prev);
+            setOptionsOpen((prev) => !prev);
           }}
-          aria-expanded={mobileOptionsOpen}
+          aria-expanded={optionsOpen}
           className={`relative inline-flex h-7 cursor-pointer items-center gap-1 rounded px-2 text-xs font-medium transition-colors ${
-            mobileOptionsOpen
+            optionsOpen
               ? 'bg-[var(--bg-subtle)] text-[var(--text-primary)]'
               : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]'
           }`}
@@ -963,7 +974,7 @@ export function TreeToolbar({
           <button
             type="button"
             onClick={() => {
-              setMobileOptionsOpen(false);
+              setOptionsOpen(false);
               setExportOpen((prev) => !prev);
             }}
             aria-expanded={exportOpen}
@@ -992,100 +1003,25 @@ export function TreeToolbar({
           <button type="button" onClick={onFit} className={iconButtonClass} aria-label={t('Fit to view', 'Ajustar a vista', 'Вписать в экран')} title={t('Fit to view', 'Ajustar a vista', 'Вписать в экран')}>
             <Maximize2 className="h-3.5 w-3.5" />
           </button>
-          <button
-            type="button"
-            onClick={onFocusSelected}
-            disabled={!hasSelection}
-            className={iconButtonClass}
-            aria-label={t('Center on selected', 'Centrar en seleccionado', 'Центрировать на выбранном')}
-            title={
-              hasSelection
-                ? t('Center on selected node', 'Centrar en nodo seleccionado', 'Центрировать на выбранном узле')
-                : t('Select a node to center', 'Selecciona un nodo para centrar', 'Выберите узел для центрирования')
-            }
-          >
-            <Crosshair className="h-3.5 w-3.5" />
-          </button>
+          {!is3D && (
+            <button
+              type="button"
+              onClick={onFocusSelected}
+              disabled={!hasSelection}
+              className={iconButtonClass}
+              aria-label={t('Center on selected', 'Centrar en seleccionado', 'Центрировать на выбранном')}
+              title={
+                hasSelection
+                  ? t('Center on selected node', 'Centrar en nodo seleccionado', 'Центрировать на выбранном узле')
+                  : t('Select a node to center', 'Selecciona un nodo para centrar', 'Выберите узел для центрирования')
+              }
+            >
+              <Crosshair className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
 
         <span className="h-4 w-px bg-[var(--border-color)]" aria-hidden="true" />
-
-        {/* 3D Camera Presets, Auto-Orbit, Label Density, Sap Flow */}
-        {mode === 'tree3d' && onCameraPreset && (
-          <>
-            <div className="flex items-center gap-0.5" role="group" aria-label={t('3D camera angle', 'Ángulo de cámara 3D', 'Ракурс 3D камеры')}>
-              {CAMERA_PRESETS.map((p) => {
-                const active = cameraPreset === p.id;
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => onCameraPreset(p.id)}
-                    aria-pressed={active}
-                    className={`relative h-6 cursor-pointer rounded px-2 text-[11px] font-medium whitespace-nowrap transition-colors ${
-                      active
-                        ? 'bg-[var(--bg-subtle)] text-[var(--text-primary)]'
-                        : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]/70 hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    {p.label[lang]}
-                    {active && (
-                      <span className="absolute inset-x-1.5 bottom-0 h-[1.5px] rounded-full bg-[var(--accent-lineage)]" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            {onToggleAutoOrbit && (
-              <button
-                type="button"
-                onClick={onToggleAutoOrbit}
-                aria-pressed={autoOrbit}
-                title={t('Slow turntable orbit', 'Órbita giratoria suave', 'Плавное вращение')}
-                className={`inline-flex h-7 cursor-pointer items-center gap-1 rounded border px-2 text-[11px] font-medium whitespace-nowrap transition-colors ${
-                  autoOrbit
-                    ? 'border-[var(--accent-secondary)]/55 bg-[var(--accent-secondary)]/12 text-[var(--accent-secondary)]'
-                    : 'border-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                <Orbit className="h-3.5 w-3.5" />
-                <span className="hidden xl:inline">{t('Orbit', 'Órbita', 'Орбита')}</span>
-              </button>
-            )}
-
-            {onCycleLabelDensity && (
-              <button
-                type="button"
-                onClick={onCycleLabelDensity}
-                title={t('Cycle 3D label density (Smart / All / Off)', 'Densidad de etiquetas 3D (Auto / Todas / No)', 'Плотность подписей 3D (Авто / Все / Выкл)')}
-                className="inline-flex h-7 cursor-pointer items-center gap-1 rounded px-2 text-[11px] font-medium whitespace-nowrap text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
-              >
-                <Tag className="h-3.5 w-3.5" />
-                <span>{labelDensityText}</span>
-              </button>
-            )}
-
-            {onToggleSapFlow && (
-              <button
-                type="button"
-                onClick={onToggleSapFlow}
-                aria-pressed={showSapFlow}
-                title={t('Toggle rising sap particles', 'Mostrar u ocultar partículas de savia', 'Показать или скрыть поток частиц')}
-                className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded border transition-colors ${
-                  showSapFlow
-                    ? 'border-[#1F7A5A]/45 bg-[#1F7A5A]/12 text-[#1F7A5A] dark:text-[#4CD4A0]'
-                    : 'border-transparent text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
-                }`}
-                aria-label={t('Toggle sap flow particles', 'Activar partículas de savia', 'Поток частиц')}
-              >
-                <Droplets className="h-3.5 w-3.5" />
-              </button>
-            )}
-
-            <span className="h-4 w-px bg-[var(--border-color)]" aria-hidden="true" />
-          </>
-        )}
 
         {/* Branch expansion */}
         <div className="flex items-center gap-0.5" role="group" aria-label={t('Branch expansion', 'Expansión de ramas', 'Раскрытие ветвей')}>
@@ -1095,9 +1031,12 @@ export function TreeToolbar({
             disabled={!canExpandMore}
             className={textButtonClass}
             title={t('Open one more level', 'Abrir un nivel más', 'Раскрыть ещё один уровень')}
+            aria-label={t('Open one more level', 'Abrir un nivel más', 'Раскрыть ещё один уровень')}
           >
             <ChevronRight className="h-3.5 w-3.5" />
-            <span>+1</span>
+            <span className={is3D ? 'lg:max-xl:hidden' : undefined}>
+              {is3D ? t('Open more', 'Abrir más', 'Раскрыть') : '+1'}
+            </span>
           </button>
           <button
             type="button"
@@ -1107,7 +1046,7 @@ export function TreeToolbar({
             title={t('Open all visible branches', 'Abrir todas las ramas visibles', 'Раскрыть все видимые ветви')}
           >
             <UnfoldVertical className="h-3.5 w-3.5" />
-            <span className="hidden lg:inline">{t('All', 'Todo', 'Все')}</span>
+            <span className={wideTextClass}>{is3D ? t('Open all', 'Abrir todo', 'Все ветви') : t('All', 'Todo', 'Все')}</span>
           </button>
           <button
             type="button"
@@ -1117,7 +1056,7 @@ export function TreeToolbar({
             title={t('Fold open branches', 'Recoger ramas abiertas', 'Свернуть открытые ветви')}
           >
             <FoldVertical className="h-3.5 w-3.5" />
-            <span className="hidden lg:inline">{t('Fold', 'Recoger', 'Свернуть')}</span>
+            <span className={wideTextClass}>{t('Fold', 'Recoger', 'Свернуть')}</span>
           </button>
         </div>
 
@@ -1145,7 +1084,7 @@ export function TreeToolbar({
                   ) : (
                     <Play className="h-3.5 w-3.5" />
                   )}
-                  <span className="hidden lg:inline">
+                  <span className={wideTextClass}>
                     {isAnimatingLineage ? t('Stop', 'Detener', 'Стоп') : t('Replay', 'Recorrer', 'Повтор')}
                   </span>
                 </button>
@@ -1163,7 +1102,7 @@ export function TreeToolbar({
                   }`}
                 >
                   <Globe2 className="h-3.5 w-3.5" />
-                  <span className="hidden lg:inline">{t('Map', 'Mapa', 'Карта')}</span>
+                  <span className={wideTextClass}>{t('Map', 'Mapa', 'Карта')}</span>
                 </button>
               )}
             </div>
@@ -1226,7 +1165,7 @@ export function TreeToolbar({
           </button>
         )}
 
-        {(mode === 'radial' || mode === 'organic' || mode === 'tree3d') && onRadialLayoutChange && (
+        {(mode === 'radial' || mode === 'organic') && onRadialLayoutChange && (
           <div className="flex items-center gap-0.5" role="group" aria-label={t('Canopy layout', 'Distribución de la copa', 'Форма кроны')}>
             <button
               type="button"
@@ -1256,11 +1195,9 @@ export function TreeToolbar({
             >
               <CircleDot className="h-3 w-3" />
               <span>
-                {mode === 'tree3d'
-                  ? t('Dome', 'Domo', 'Купол')
-                  : mode === 'organic'
-                    ? t('Even', 'Pareja', 'Ровная')
-                    : t('Ring', 'Anillo', 'Кольцо')}
+                {mode === 'organic'
+                  ? t('Even', 'Pareja', 'Ровная')
+                  : t('Ring', 'Anillo', 'Кольцо')}
               </span>
               {radialLayout === 'cluster' && (
                 <span className="absolute inset-x-1.5 bottom-0 h-[1.5px] rounded-full bg-[var(--accent-lineage)]" />
@@ -1269,20 +1206,22 @@ export function TreeToolbar({
           </div>
         )}
 
-        <button
-          type="button"
-          onClick={onToggleProportionalBranches}
-          aria-pressed={proportionalBranches}
-          title={t('Branch width proportional to language count', 'Grosor de ramas proporcional al número de lenguas', 'Толщина ветвей пропорциональна числу языков')}
-          className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded border transition-colors ${
-            proportionalBranches
-              ? 'border-[var(--accent-secondary)]/45 bg-[var(--accent-secondary)]/10 text-[var(--accent-secondary)]'
-              : 'border-transparent text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
-          }`}
-          aria-label={t('Proportional branch width', 'Grosor proporcional de ramas', 'Пропорциональная толщина ветвей')}
-        >
-          <GitFork className="h-3.5 w-3.5" />
-        </button>
+        {!is3D && (
+          <button
+            type="button"
+            onClick={onToggleProportionalBranches}
+            aria-pressed={proportionalBranches}
+            title={t('Branch width proportional to language count', 'Grosor de ramas proporcional al número de lenguas', 'Толщина ветвей пропорциональна числу языков')}
+            className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded border transition-colors ${
+              proportionalBranches
+                ? 'border-[var(--accent-secondary)]/45 bg-[var(--accent-secondary)]/10 text-[var(--accent-secondary)]'
+                : 'border-transparent text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
+            }`}
+            aria-label={t('Proportional branch width', 'Grosor proporcional de ramas', 'Пропорциональная толщина ветвей')}
+          >
+            <GitFork className="h-3.5 w-3.5" />
+          </button>
+        )}
 
         {/* Tactile Pigment Swatch Color Selector */}
         <div className="flex items-center gap-0.5" role="group" aria-label={t('Color pigment', 'Pigmento', 'Палитра')}>
@@ -1302,7 +1241,7 @@ export function TreeToolbar({
                 }`}
               >
                 {renderSwatch(option.id)}
-                <span className="hidden xl:inline">{option.label[lang]}</span>
+                <span className={colorTextClass}>{option.label[lang]}</span>
                 {active && (
                   <span className="absolute inset-x-1.5 bottom-0 h-[1.5px] rounded-full bg-[var(--text-primary)]/70" />
                 )}
@@ -1317,6 +1256,7 @@ export function TreeToolbar({
           type="button"
           onClick={() => {
             setExportOpen(false);
+            setOptionsOpen(false);
             setLegendOpen((open) => !open);
           }}
           aria-expanded={legendOpen}
@@ -1331,11 +1271,30 @@ export function TreeToolbar({
           <ChevronDown className={`h-3 w-3 transition-transform ${legendOpen ? 'rotate-180' : ''}`} />
         </button>
 
+        {is3D && (
+          <button
+            type="button"
+            onClick={() => {
+              setLegendOpen(false);
+              setExportOpen(false);
+              setOptionsOpen((open) => !open);
+            }}
+            aria-expanded={optionsOpen}
+            className={`${textButtonClass} ${
+              optionsOpen ? 'bg-[var(--bg-subtle)] text-[var(--text-primary)]' : ''
+            }`}
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            <span>{t('Options', 'Opciones', 'Настройки')}</span>
+          </button>
+        )}
+
         {hasExportActions && (
           <button
             type="button"
             onClick={() => {
               setLegendOpen(false);
+              setOptionsOpen(false);
               setExportOpen((open) => !open);
             }}
             aria-expanded={exportOpen}
@@ -1351,12 +1310,14 @@ export function TreeToolbar({
           </button>
         )}
 
-        <span
-          className="font-mono-code px-1 text-[10px] font-medium whitespace-nowrap text-[var(--text-muted)] tabular-nums"
-          aria-live="polite"
-        >
-          {counterText}
-        </span>
+        {!is3D && (
+          <span
+            className="font-mono-code px-1 text-[10px] font-medium whitespace-nowrap text-[var(--text-muted)] tabular-nums"
+            aria-live="polite"
+          >
+            {counterText}
+          </span>
+        )}
       </div>
     </div>
   );
