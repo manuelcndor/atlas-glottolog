@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   hierarchy,
   treemap,
@@ -11,6 +11,7 @@ import {
   Copy,
   Eye,
   EyeOff,
+  Map as MapIcon,
   Search,
 } from 'lucide-react';
 import { fitLines } from '../lib/fitLines';
@@ -48,6 +49,8 @@ import {
 import { LineageRelaySection } from './landing/LineageRelaySection';
 import { WORLD_LAND_PATHS, projectWorldPoint } from './WorldMiniMap';
 
+const LanguageGlobe = lazy(() => import('./landing/LanguageGlobe'));
+
 export interface PanoramaJourney {
   familyId: string;
   nodeId?: string;
@@ -68,7 +71,7 @@ interface PanoramaViewProps {
 
 type DirectoryTab = 'all' | RootKind;
 type SortOption = 'languages' | 'speakers' | 'depth' | 'subfamilies' | 'alpha';
-type OriginsView = 'map' | 'treemap';
+type OriginsView = 'globe' | 'map' | 'treemap';
 type TreemapMetric = 'languages' | 'speakers';
 
 interface HeroCanopySpec {
@@ -425,7 +428,9 @@ export function PanoramaView({
   const [hoveredHeroId, setHoveredHeroId] = useState<string | null>(null);
   const [selectedHeroId, setSelectedHeroId] = useState<string>('indo1319');
 
-  const [originsView, setOriginsView] = useState<OriginsView>('map');
+  const [originsView, setOriginsView] = useState<OriginsView>('globe');
+  const [globeUnavailable, setGlobeUnavailable] = useState(false);
+  const [originsNear, setOriginsNear] = useState(false);
   const [treemapMetric, setTreemapMetric] = useState<TreemapMetric>('languages');
   const [showMapIsolates, setShowMapIsolates] = useState(true);
   const [hoveredMapRoot, setHoveredMapRoot] = useState<{
@@ -457,6 +462,20 @@ export function PanoramaView({
   const heroSectionRef = useRef<HTMLElement>(null);
   const landingHeadingRef = useRef<HTMLHeadingElement>(null);
   const originsAtlasRef = useRef<HTMLElement>(null);
+
+  // The globe brings WebGL and its own data: load them only when the reader gets close
+  useEffect(() => {
+    const section = originsAtlasRef.current;
+    if (!section || originsNear) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) setOriginsNear(true);
+      },
+      { rootMargin: '600px 0px' },
+    );
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, [originsNear]);
 
   const heroTitleLines: Record<UiLang, [string, string]> = {
     en: ['Every human language,', 'one living tree'],
@@ -811,6 +830,10 @@ export function PanoramaView({
   const mapLandFill = isDark ? '#1e2733' : '#dad0bd';
   const mapLandStroke = isDark ? '#2e3c4e' : '#c2b59b';
   const mapGraticule = isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(92, 80, 60, 0.13)';
+
+  const globePlaceholder = (
+    <div className="mt-5 h-[820px] rounded-2xl border border-[var(--border-color)] bg-[#04080d] lg:h-[620px]" />
+  );
 
   return (
     <div ref={pageScopeRef} className="min-h-[calc(100vh-3.5rem)] bg-[var(--bg-canvas)]">
@@ -1413,18 +1436,30 @@ export function PanoramaView({
                 {t('World geography', 'Geografía mundial', 'Мировая география')}
               </p>
               <h2 className="font-serif-editorial mt-1.5 text-2xl font-medium tracking-tight text-[var(--text-primary)] sm:text-[2rem]">
-                {t(
-                  `${formatNumber(allLocatedRoots.length)} language origins across every continent`,
-                  `${formatNumber(allLocatedRoots.length)} orígenes lingüísticos en todos los continentes`,
-                  `${formatNumber(allLocatedRoots.length)} языковых истоков на всех континентах`,
-                )}
+                {originsView === 'globe'
+                  ? t(
+                      'The world, one light per language',
+                      'El mundo, una luz por cada lengua',
+                      'Мир, где каждый язык — огонёк',
+                    )
+                  : t(
+                      `${formatNumber(allLocatedRoots.length)} language origins across every continent`,
+                      `${formatNumber(allLocatedRoots.length)} orígenes lingüísticos en todos los continentes`,
+                      `${formatNumber(allLocatedRoots.length)} языковых истоков на всех континентах`,
+                    )}
               </h2>
               <p className="mt-1.5 max-w-2xl text-sm text-[var(--text-secondary)]">
-                {t(
-                  'Circle size shows family language count; diamonds mark solitary isolates with no proven relatives. Click any point to launch its tree.',
-                  'El tamaño de cada círculo refleja el número de lenguas; los rombos señalan lenguas aisladas. Haz clic en cualquier punto para abrir su árbol.',
-                  'Размер круга отражает число языков в семье; ромбы обозначают языки-изоляты без доказанного родства. Нажмите на любую точку, чтобы открыть дерево.',
-                )}
+                {originsView === 'globe'
+                  ? t(
+                      'Drag to turn the globe and click a light to meet the language. Then watch which ones could go out.',
+                      'Arrastra para girar el globo y pulsa una luz para conocer la lengua. Después mira cuáles podrían apagarse.',
+                      'Поверните глобус и нажмите на огонёк, чтобы узнать язык. А потом посмотрите, какие могут погаснуть.',
+                    )
+                  : t(
+                      'Circle size shows family language count; diamonds mark solitary isolates with no proven relatives. Click any point to launch its tree.',
+                      'El tamaño de cada círculo refleja el número de lenguas; los rombos señalan lenguas aisladas. Haz clic en cualquier punto para abrir su árbol.',
+                      'Размер круга отражает число языков в семье; ромбы обозначают языки-изоляты без доказанного родства. Нажмите на любую точку, чтобы открыть дерево.',
+                    )}
               </p>
             </div>
 
@@ -1497,6 +1532,22 @@ export function PanoramaView({
                 aria-label={t('Atlas view mode', 'Modo del atlas', 'Режим атласа')}
                 className="inline-flex items-center rounded-lg border border-[var(--border-color)] bg-[var(--bg-subtle)] p-0.5"
               >
+                {!globeUnavailable && (
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={originsView === 'globe'}
+                    onClick={() => setOriginsView('globe')}
+                    className={`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors ${
+                      originsView === 'globe'
+                        ? 'bg-[var(--bg-panel)] text-[var(--text-primary)] shadow-xs'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <OriginsGlobeIcon className="h-3.5 w-3.5" />
+                    <span>{t('Globe', 'Globo', 'Глобус')}</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   role="tab"
@@ -1508,8 +1559,8 @@ export function PanoramaView({
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  <OriginsGlobeIcon className="h-3.5 w-3.5" />
-                  <span>{t('Origins Map', 'Mapa de orígenes', 'Карта истоков')}</span>
+                  <MapIcon className="h-3.5 w-3.5" />
+                  <span>{t('Map', 'Mapa', 'Карта')}</span>
                 </button>
                 <button
                   type="button"
@@ -1523,7 +1574,7 @@ export function PanoramaView({
                   }`}
                 >
                   <TreemapMosaicIcon className="h-3.5 w-3.5" />
-                  <span>{t('Size Treemap', 'Mapa por tamaño', 'Диаграмма размера')}</span>
+                  <span>{t('Sizes', 'Tamaños', 'Размеры')}</span>
                 </button>
               </div>
             </div>
@@ -1567,8 +1618,25 @@ export function PanoramaView({
             })}
           </div>
 
-          {/* Map / Treemap Stage */}
-          {originsView === 'map' ? (
+          {/* Globe / Map / Treemap Stage */}
+          {originsView === 'globe' ? (
+            <Suspense fallback={globePlaceholder}>
+              {originsNear ? (
+                <LanguageGlobe
+                  selectedMacroarea={selectedMacroarea}
+                  onOpenLanguage={(familyId, nodeId) =>
+                    onStartJourney({ familyId, nodeId, view: 'tree3d' })
+                  }
+                  onUnavailable={() => {
+                    setGlobeUnavailable(true);
+                    setOriginsView('map');
+                  }}
+                />
+              ) : (
+                globePlaceholder
+              )}
+            </Suspense>
+          ) : originsView === 'map' ? (
             <div className="mt-5 overflow-hidden rounded-2xl border border-[var(--border-color)] bg-[var(--bg-panel)] shadow-sm">
               <div className="relative">
                 <svg

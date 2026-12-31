@@ -150,3 +150,24 @@ export interface TreeCanvasProps {
   onSelectNodeById?: (nodeId: string) => void;
   activeCladeColor?: string;
 }
+
+/** [id, name, root index, lat, lon, AES level (0 = unknown), macroarea index, speakers, ISO code, Spanish name] */
+export type GlobeItem = [
+  string,
+  string,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  string,
+  string,
+];
+
+export interface GlobeData {
+  macroareas: string[];
+  /** [id, name, Spanish name] */
+  roots: [string, string, string][];
+  items: GlobeItem[];
+}

@@ -1,11 +1,13 @@
-import type { OverviewData, RootKind, SearchIndexFile, TreeNode } from '../types/glottolog';
+import type { GlobeData, OverviewData, RootKind, SearchIndexFile, TreeNode } from '../types/glottolog';
 
 const cache: {
+  globe: GlobeData | null;
   overview: OverviewData | null;
   searchIndex: SearchIndexFile | null;
   isolates: Record<string, TreeNode> | null;
   trees: Map<string, TreeNode>;
 } = {
+  globe: null,
   overview: null,
   searchIndex: null,
   isolates: null,
@@ -13,11 +15,13 @@ const cache: {
 };
 
 const inFlight: {
+  globe: Promise<GlobeData> | null;
   overview: Promise<OverviewData> | null;
   searchIndex: Promise<SearchIndexFile> | null;
   isolates: Promise<Record<string, TreeNode>> | null;
   trees: Map<string, Promise<TreeNode>>;
 } = {
+  globe: null,
   overview: null,
   searchIndex: null,
   isolates: null,
@@ -69,6 +73,23 @@ export function loadSearchIndex(): Promise<SearchIndexFile> {
       });
   }
   return inFlight.searchIndex;
+}
+
+export function loadGlobe(): Promise<GlobeData> {
+  if (cache.globe) {
+    return Promise.resolve(cache.globe);
+  }
+  if (!inFlight.globe) {
+    inFlight.globe = fetchJson<GlobeData>('/data/globe.json', 'the language globe')
+      .then((data) => {
+        cache.globe = data;
+        return data;
+      })
+      .finally(() => {
+        inFlight.globe = null;
+      });
+  }
+  return inFlight.globe;
 }
 
 export function loadIsolates(): Promise<Record<string, TreeNode>> {
