@@ -31,10 +31,13 @@ function formatPeople(count: number, lang: UiLang): string {
   const amount = formatSpeakersInWords(count, lang);
   if (lang === 'es') {
     if (count === 1) return 'una sola persona';
-    return `cerca de ${amount} ${count >= 1_000_000 ? 'de ' : ''}personas`;
+    return `cerca de ${amount} ${/mill[oó]n/i.test(amount) ? 'de ' : ''}personas`;
   }
   if (lang === 'ru') {
-    const noun = count < 10_000 ? pluralRu(count, 'человек', 'человека', 'человек') : 'человек';
+    const noun =
+      count < 10_000
+        ? pluralRu(Number(count.toPrecision(3)), 'человек', 'человека', 'человек')
+        : 'человек';
     return count === 1 ? `1 ${noun}` : `≈ ${amount} ${noun}`;
   }
   return count === 1 ? 'a single person' : `about ${amount} people`;
