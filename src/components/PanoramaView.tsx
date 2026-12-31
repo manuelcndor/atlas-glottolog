@@ -47,6 +47,7 @@ import {
   MobileScriptSealsRow,
 } from './landing/FloatingScriptTiles';
 import { LineageRelaySection } from './landing/LineageRelaySection';
+import { StartWithYourLanguage } from './landing/StartWithYourLanguage';
 import { WORLD_LAND_PATHS, projectWorldPoint } from './WorldMiniMap';
 
 const LanguageGlobe = lazy(() => import('./landing/LanguageGlobe'));
@@ -56,6 +57,8 @@ export interface PanoramaJourney {
   nodeId?: string;
   compareNodeId?: string;
   view?: 'tree3d' | 'organic' | 'cladogram' | 'radial';
+  /** Replay the lineage step by step instead of jumping to the node */
+  growLineage?: boolean;
 }
 
 interface PanoramaViewProps {
@@ -897,6 +900,18 @@ export function PanoramaView({
                     )}
               </p>
 
+              <div className="atlas-rise mt-6" style={{ '--d': '150ms' } as CSSProperties}>
+                <StartWithYourLanguage
+                  kindOf={(rootId) =>
+                    overview.roots.find((root) => root.id === rootId)?.kind ?? 'family'
+                  }
+                  onOpen={(familyId, nodeId, growLineage) =>
+                    onStartJourney({ familyId, nodeId, view: 'tree3d', growLineage })
+                  }
+                  onOpenSearch={onOpenSearch}
+                />
+              </div>
+
               <div
                 className="atlas-rise mt-6 flex flex-wrap items-center gap-3"
                 style={{ '--d': '180ms' } as CSSProperties}
@@ -995,7 +1010,7 @@ export function PanoramaView({
             </div>
 
             {/* Right — Floating Interactive Botanical World-Tree (No Card Frame) */}
-            <div className="min-w-0">
+            <div className="min-w-0 lg:self-start lg:pt-10">
               <div className="relative">
                 <svg
                   viewBox="0 0 540 440"

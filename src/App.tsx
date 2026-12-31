@@ -860,6 +860,7 @@ export function App() {
         nodeId: journey.nodeId ?? null,
         compareNodeId: journey.compareNodeId ?? null,
         focusCamera: Boolean(journey.nodeId && !journey.compareNodeId),
+        autoPlayLineage: Boolean(journey.growLineage),
       });
     },
     [openFamily],
