@@ -65,6 +65,8 @@ export interface TreeNode {
   /** Macrolanguage [name, figure]: source of a derived `sp`, or the only figure when `sp` is missing */
   gs?: [string, number];
   en?: string;
+  /** Curated Spanish name */
+  es?: string;
   ws?: string[];
   of?: string[];
   wd?: string;

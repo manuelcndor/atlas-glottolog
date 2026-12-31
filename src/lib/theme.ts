@@ -121,13 +121,13 @@ export const AES_META: Record<AesLevel, AesMeta> = {
     level: 1,
     label: 'No amenazada',
     shortLabel: 'Estable',
-    description: 'Transmisión intergeneracional activa en la comunidad.',
+    description: 'Los niños la siguen aprendiendo en casa.',
     labelEn: 'Not endangered',
     shortLabelEn: 'Safe',
-    descriptionEn: 'Active intergenerational transmission in the community.',
+    descriptionEn: 'Children still learn it at home.',
     labelRu: 'Вне опасности',
     shortLabelRu: 'Стабильный',
-    descriptionRu: 'Активная передача языка между поколениями в сообществе.',
+    descriptionRu: 'Дети по-прежнему учат его дома.',
     light: '#2E7D52',
     dark: '#5CB884',
   },
@@ -566,7 +566,8 @@ export function formatSpeakerCompact(count: number, lang: UiLang = 'en'): string
   if (!Number.isFinite(count) || count <= 0) return '0';
   const trimDec = (val: number, decimals: number) => {
     const fixed = val.toFixed(decimals).replace(/\.0+$/, '').replace(/(\.\d*?)0+$/, '$1');
-    return lang === 'en' ? fixed : fixed.replace('.', ',');
+    // es-419, used for every other number, writes decimals with a point
+    return lang === 'ru' ? fixed.replace('.', ',') : fixed;
   };
   if (count >= 1e9) {
     const v = count / 1e9;
@@ -590,7 +591,7 @@ export function formatSpeakerCompact(count: number, lang: UiLang = 'en'): string
     return `${trimDec(v, d)}K`;
   }
   return Math.round(count).toLocaleString(
-    lang === 'es' ? 'es-ES' : lang === 'ru' ? 'ru-RU' : 'en-US',
+    lang === 'es' ? 'es-419' : lang === 'ru' ? 'ru-RU' : 'en-US',
   );
 }
 
