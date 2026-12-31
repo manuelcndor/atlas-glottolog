@@ -748,3 +748,19 @@ body > .atlas-logo-layer .atlas-float-card {
     transition: none;
   }
 }
+
+/* Kinship quiz: the lines grow from the languages down to their roots */
+@keyframes atlas-roots-grow {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .atlas-roots-grow {
+    animation: atlas-roots-grow 900ms ease-out both;
+  }
+}
