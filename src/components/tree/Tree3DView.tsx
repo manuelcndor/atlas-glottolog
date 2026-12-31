@@ -162,10 +162,84 @@ function getPresetCameraPose(
       target: new THREE.Vector3(cx, cy + 16, cz),
     };
   }
+  if (isPortrait) {
+    // The crown is wide and flat: seen from higher up it fills a tall screen better
+    return {
+      pos: new THREE.Vector3(cx + dist * 0.42, cy + dist * 0.72, cz + dist * 0.6),
+      target: new THREE.Vector3(cx, cy - 2, cz),
+    };
+  }
   return {
     pos: new THREE.Vector3(cx + dist * 0.58, cy + dist * 0.34, cz + dist * 0.82),
     target: new THREE.Vector3(cx, cy - 2, cz),
   };
+}
+
+const FOG_DENSITY = { dark: 0.00062, light: 0.00048 };
+/** Farther than this, fog thins out so a wide tree on a narrow screen keeps its colors. */
+const FOG_FULL_DISTANCE = 420;
+
+/** Entrance: the tree grows from its roots while the camera swings in. */
+const INTRO_SECONDS = 2.2;
+const INTRO_SWING = 0.75;
+const INTRO_PULLBACK = 0.5;
+const FULLY_GROWN_Y = 1e6;
+
+const easeOutCubic = (k: number) => 1 - Math.pow(1 - k, 3);
+
+/**
+ * Keep a preset's viewing angle but move as close as the real tree allows,
+ * leaving room for name labels, the hint and the toolbar.
+ */
+function fitPoseToTree(
+  pose: { pos: THREE.Vector3; target: THREE.Vector3 },
+  nodes: Tree3DNodeLayout[],
+  fov: number,
+  width: number,
+  height: number,
+): { pos: THREE.Vector3; target: THREE.Vector3 } {
+  const back = pose.pos.clone().sub(pose.target).normalize();
+  const right = new THREE.Vector3(0, 1, 0).cross(back).normalize();
+  const up = back.clone().cross(right);
+  const tanV = Math.tan(THREE.MathUtils.degToRad(fov / 2));
+  const tanH = tanV * (width / height);
+
+  const small = width < 768;
+  const side = Math.min(0.3, (small ? 30 : 84) / width) * 2;
+  const xMax = (1 - side) * tanH;
+  const yMax = (1 - Math.min(0.25, 76 / height) * 2) * tanV;
+  const yMin = -(1 - Math.min(0.3, (small ? 132 : 84) / height) * 2) * tanV;
+
+  // Each point p must satisfy yMin <= (p.up - shift) / (dist - p.back) <= yMax, same for x
+  let highX = -Infinity;
+  let lowX = Infinity;
+  let highY = -Infinity;
+  let lowY = Infinity;
+  const p = new THREE.Vector3();
+  const add = (x: number, y: number, z: number) => {
+    p.set(x, y, z).sub(pose.target);
+    const px = p.dot(right);
+    const py = p.dot(up);
+    const pz = p.dot(back);
+    highX = Math.max(highX, px + xMax * pz);
+    lowX = Math.min(lowX, px - xMax * pz);
+    highY = Math.max(highY, py + yMax * pz);
+    lowY = Math.min(lowY, py + yMin * pz);
+  };
+  for (const { pos } of nodes) add(pos[0], pos[1], pos[2]);
+  add(0, TREE3D_FLOOR_Y, 0);
+
+  const dist = Math.min(
+    1700,
+    Math.max(90, (highX - lowX) / (2 * xMax), (highY - lowY) / (yMax - yMin)),
+  );
+  const shiftX = (highX + lowX) / 2;
+  const shiftY = (highY - yMax * dist + lowY - yMin * dist) / 2;
+  const target = pose.target
+    .clone()
+    .addScaledVector(right, shiftX)
+    .addScaledVector(up, shiftY);
+  return { pos: target.clone().addScaledVector(back, dist), target };
 }
 
 function buildAstrolabePedestal(isDark: boolean): THREE.Group {
@@ -332,6 +406,7 @@ export function Tree3DView({
   const glowTexRef = useRef<THREE.CanvasTexture | null>(null);
 
   const flyGoalRef = useRef<{ pos: THREE.Vector3; target: THREE.Vector3 } | null>(null);
+  const introRef = useRef<{ elapsed: number; moveCamera: boolean } | null>(null);
   const [frameRequest, setFrameRequest] = useState<{ id: string } | null>(null);
   const lastActivationRef = useRef(-Infinity);
   const bloomStartRef = useRef<number>(0);
@@ -367,6 +442,28 @@ export function Tree3DView({
 
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
+
+  const getFramedPose = useCallback(
+    (preset: Camera3DPreset) => {
+      const el = containerRef.current;
+      const width = el?.clientWidth || 1200;
+      const height = el?.clientHeight || 800;
+      const { center, boundingRadius, nodes } = layoutRef.current;
+      const pose = getPresetCameraPose(
+        preset,
+        center,
+        boundingRadius,
+        isSingleLeafRoot,
+        width / height,
+      );
+      return isSingleLeafRoot
+        ? pose
+        : fitPoseToTree(pose, nodes, cameraRef.current?.fov ?? 44, width, height);
+    },
+    [isSingleLeafRoot],
+  );
+  const getFramedPoseRef = useRef(getFramedPose);
+  getFramedPoseRef.current = getFramedPose;
 
   // Geo points for WorldMiniMap
   const geoSourceRoot = fullFamilyRoot ?? root;
@@ -546,7 +643,12 @@ export function Tree3DView({
     controls.maxPolarAngle = Math.PI * 0.84;
     controls.autoRotateSpeed = 0.55;
 
+    // Kept for good and only moved: adding or removing a plane would recompile every shader
+    const growthPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), FULLY_GROWN_Y);
+    renderer.clippingPlanes = [growthPlane];
+
     controls.addEventListener('start', () => {
+      if (introRef.current) introRef.current.moveCamera = false;
       setShowHint(false);
       setAutoOrbit(false);
     });
@@ -659,6 +761,7 @@ export function Tree3DView({
     };
 
     const handleWheel = () => {
+      if (introRef.current) introRef.current.moveCamera = false;
       flyGoalRef.current = null;
     };
 
@@ -682,8 +785,33 @@ export function Tree3DView({
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
 
-      // Smooth camera fly-to transition
       const goal = flyGoalRef.current;
+      const intro = introRef.current;
+      if (intro) {
+        intro.elapsed += dt;
+        const k = reducedMotionRef.current ? 1 : Math.min(1, intro.elapsed / INTRO_SECONDS);
+        // Any other camera move (search, replay, a click) wins over the entrance
+        if (goal) intro.moveCamera = false;
+        if (intro.moveCamera) {
+          const pose = getFramedPoseRef.current('gallery');
+          const rest = 1 - easeOutCubic(k);
+          const offset = pose.pos
+            .sub(pose.target)
+            .applyAxisAngle(camera.up, -INTRO_SWING * rest)
+            .multiplyScalar(1 + INTRO_PULLBACK * rest);
+          controls.target.copy(pose.target);
+          camera.position.copy(pose.target).add(offset);
+        }
+        let top = TREE3D_FLOOR_Y;
+        for (const item of layoutRef.current.nodes) top = Math.max(top, item.pos[1]);
+        // Crowns and halos rise above their node
+        top += 60;
+        growthPlane.constant =
+          k >= 1 ? FULLY_GROWN_Y : TREE3D_FLOOR_Y + 4 + (top - TREE3D_FLOOR_Y) * Math.min(1, k * 1.15);
+        if (k >= 1) introRef.current = null;
+      }
+
+      // Smooth camera fly-to transition
       if (goal) {
         const lerpAlpha = reducedMotionRef.current ? 1 : 1 - Math.exp(-5.5 * dt);
         camera.position.lerp(goal.pos, lerpAlpha);
@@ -697,6 +825,12 @@ export function Tree3DView({
       }
 
       controls.update();
+
+      if (scene.fog instanceof THREE.FogExp2) {
+        const density = callbacksRef.current.isDark ? FOG_DENSITY.dark : FOG_DENSITY.light;
+        const distance = camera.position.distanceTo(controls.target);
+        scene.fog.density = density * Math.min(1, FOG_FULL_DISTANCE / distance);
+      }
 
       // Gentle 3D bloom ease-in on newly built tree transitions
       const elapsedBloom = (now - bloomStartRef.current) / 420;
@@ -761,12 +895,18 @@ export function Tree3DView({
         for (let i = 0; i < labelEntries.length; i += 1) {
           const entry = labelEntries[i];
           tmpVec.copy(entry.worldPos).project(camera);
-          if (tmpVec.z > 1 || tmpVec.z < -1) {
+          if (tmpVec.z > 1 || tmpVec.z < -1 || entry.worldPos.y > growthPlane.constant) {
             entry.el.style.opacity = '0';
             entry.el.style.pointerEvents = 'none';
             continue;
           }
-          const sx = (tmpVec.x * 0.5 + 0.5) * vw;
+          const nodeX = (tmpVec.x * 0.5 + 0.5) * vw;
+          // A name near the edge slides inward instead of being cut off
+          const halfLabel = entry.width * 0.5 + 6;
+          const sx =
+            nodeX >= 0 && nodeX <= vw && vw > halfLabel * 2
+              ? Math.max(halfLabel, Math.min(vw - halfLabel, nodeX))
+              : nodeX;
           const sy = (-tmpVec.y * 0.5 + 0.5) * vh;
           if (sx < -40 || sx > vw + 40 || sy < 12 || sy > safeBottom + 10) {
             entry.el.style.opacity = '0';
@@ -867,7 +1007,7 @@ export function Tree3DView({
 
     const bgHex = isDark ? 0x06090e : 0xf4eee0;
     scene.background = new THREE.Color(bgHex);
-    scene.fog = new THREE.FogExp2(bgHex, isDark ? 0.00062 : 0.00048);
+    scene.fog = new THREE.FogExp2(bgHex, isDark ? FOG_DENSITY.dark : FOG_DENSITY.light);
     renderer.toneMappingExposure = isDark ? 1.15 : 1.03;
 
     if (hemiLightRef.current) {
@@ -1659,42 +1799,24 @@ export function Tree3DView({
     const rootChanged = lastRootIdRef.current !== root.id;
     const fitChanged = lastFitVersionRef.current !== fitVersion;
 
-    const getAspect = () => {
-      const el = containerRef.current;
-      if (el && el.clientWidth > 0 && el.clientHeight > 0) {
-        return el.clientWidth / el.clientHeight;
-      }
-      return camera.aspect || 1.5;
-    };
-
     if (rootChanged) {
       lastRootIdRef.current = root.id;
-      const pose = getPresetCameraPose(
-        'gallery',
-        layout.center,
-        layout.boundingRadius,
-        isSingleLeafRoot,
-        getAspect(),
-      );
+      lastFitVersionRef.current = fitVersion;
+      const pose = getFramedPose('gallery');
       camera.position.copy(pose.pos);
       controls.target.copy(pose.target);
       controls.update();
       flyGoalRef.current = null;
+      introRef.current = { elapsed: 0, moveCamera: true };
       setCameraPreset('gallery');
       return;
     }
 
     if (fitChanged) {
       lastFitVersionRef.current = fitVersion;
-      flyGoalRef.current = getPresetCameraPose(
-        cameraPreset,
-        layout.center,
-        layout.boundingRadius,
-        isSingleLeafRoot,
-        getAspect(),
-      );
+      flyGoalRef.current = getFramedPose(cameraPreset);
     }
-  }, [root.id, fitVersion, layout.center, layout.boundingRadius, isSingleLeafRoot, cameraPreset]);
+  }, [root.id, fitVersion, layout, getFramedPose, cameraPreset]);
 
   // Smooth fly-to on explicit focusVersion bumps (search, breadcrumbs, replay)
   useEffect(() => {
@@ -1721,12 +1843,12 @@ export function Tree3DView({
     const camera = cameraRef.current;
     const controls = controlsRef.current;
     if (!frameRequest || !camera || !controls) return;
-    const { nodeById, nodes, center, boundingRadius } = layoutRef.current;
+    const { nodeById, nodes } = layoutRef.current;
     const item = nodeById.get(frameRequest.id);
     if (!item) return;
 
     if (item.isRoot) {
-      flyGoalRef.current = getPresetCameraPose('gallery', center, boundingRadius, false, camera.aspect);
+      flyGoalRef.current = getFramedPose('gallery');
       return;
     }
 
@@ -1745,26 +1867,15 @@ export function Tree3DView({
     const dir = camera.position.clone().sub(controls.target);
     if (dir.lengthSq() < 1) dir.set(1, 0.6, 1.2);
     flyGoalRef.current = { pos: target.clone().add(dir.setLength(dist)), target };
-  }, [frameRequest]);
+  }, [frameRequest, getFramedPose]);
 
   const handleCameraPreset = useCallback(
     (preset: Camera3DPreset) => {
       setCameraPreset(preset);
       setAutoOrbit(false);
-      const el = containerRef.current;
-      const aspect =
-        el && el.clientWidth > 0 && el.clientHeight > 0
-          ? el.clientWidth / el.clientHeight
-          : cameraRef.current?.aspect || 1.5;
-      flyGoalRef.current = getPresetCameraPose(
-        preset,
-        layoutRef.current.center,
-        layoutRef.current.boundingRadius,
-        isSingleLeafRoot,
-        aspect,
-      );
+      flyGoalRef.current = getFramedPose(preset);
     },
-    [isSingleLeafRoot],
+    [getFramedPose],
   );
 
   const handleZoomBy = useCallback((factor: number) => {
@@ -1772,6 +1883,7 @@ export function Tree3DView({
     const controls = controlsRef.current;
     if (!camera || !controls) return;
     flyGoalRef.current = null;
+    if (introRef.current) introRef.current.moveCamera = false;
     const offset = camera.position.clone().sub(controls.target);
     const nextDist = Math.max(42, Math.min(1800, offset.length() * factor));
     offset.setLength(nextDist);
