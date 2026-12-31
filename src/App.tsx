@@ -1695,7 +1695,7 @@ export function App() {
 
             {/* Mobile floating pill for selected node (< lg when Inspector is closed) */}
             {!inspectorOpen && !lineageTour && (
-              <div className="pointer-events-none fixed inset-x-3 bottom-[4.1rem] z-20 flex justify-center lg:hidden">
+              <div className="pointer-events-none fixed inset-x-3 bottom-[5rem] z-20 flex justify-center lg:hidden">
                 <div
                   className="pointer-events-auto flex max-w-full items-center gap-1.5 rounded-full border border-[var(--border-color)] py-1.5 pr-1.5 pl-3 shadow-lg backdrop-blur-md"
                   style={{

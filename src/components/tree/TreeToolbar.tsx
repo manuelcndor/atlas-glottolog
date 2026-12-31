@@ -158,7 +158,7 @@ export function TreeToolbar({
   onColorModeChange,
   branchStyle = 'curved',
   onBranchStyleChange,
-  cladogramLayout = 'tree',
+  cladogramLayout = 'cluster',
   onCladogramLayoutChange,
   radialLayout = 'cluster',
   onRadialLayoutChange,
@@ -243,9 +243,22 @@ export function TreeToolbar({
   const hasCustomOptions =
     colorMode !== 'branch' ||
     !proportionalBranches ||
-    (mode === 'cladogram' && (branchStyle !== 'curved' || cladogramLayout !== 'tree')) ||
-    (mode === 'radial' && radialLayout !== 'cluster') ||
-    ((mode === 'organic' || mode === 'tree3d') && radialLayout !== 'tree');
+    (mode === 'cladogram' && (branchStyle !== 'curved' || cladogramLayout !== 'cluster')) ||
+    (mode !== 'cladogram' && radialLayout !== 'cluster');
+
+  const isEvenLayout =
+    mode === 'cladogram' ? cladogramLayout === 'cluster' : radialLayout === 'cluster';
+  const scaleNoteText = isEvenLayout
+    ? t(
+        'Shows kinship (Glottolog 5.4), not age or complexity',
+        'Muestra parentesco (Glottolog 5.4), no antigüedad ni evolución',
+        'Показывает родство (Glottolog 5.4), а не возраст или сложность',
+      )
+    : t(
+        'Branch length = classification levels in Glottolog, not age',
+        'Largo = pasos de clasificación en Glottolog, no antigüedad',
+        'Длина ветви = уровни классификации в Glottolog, не возраст',
+      );
 
   const counterText = (() => {
     const nodeWord =
@@ -436,6 +449,10 @@ export function TreeToolbar({
         <span className="h-0.5 w-4 rounded-full" style={{ backgroundColor: 'var(--accent-secondary)' }} />
         {t('Branch B', 'Rama B', 'Ветвь B')}
       </span>
+      <span className="inline-flex items-center gap-1.5 text-[var(--text-secondary)]">
+        <span className="h-2.5 w-2.5 rounded-full border border-dashed border-[var(--text-muted)]" aria-hidden="true" />
+        {t('Folded branch (+N inside)', 'Rama plegada (+N dentro)', 'Свёрнутая ветвь (+N внутри)')}
+      </span>
     </div>
   );
 
@@ -499,7 +516,7 @@ export function TreeToolbar({
   return (
     <div
       ref={toolbarContainerRef}
-      className="pointer-events-none absolute inset-x-2 bottom-2.5 z-[35] flex flex-col items-center gap-2 sm:inset-x-4 sm:bottom-3"
+      className="pointer-events-none absolute inset-x-2 bottom-1.5 z-[35] flex flex-col items-center gap-1 sm:inset-x-4 sm:bottom-2 sm:gap-1.5"
       onClick={(e) => e.stopPropagation()}
       onDoubleClick={(e) => e.stopPropagation()}
     >
@@ -698,18 +715,12 @@ export function TreeToolbar({
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
-                      onClick={() => onCladogramLayoutChange('tree')}
-                      className={`h-7 cursor-pointer rounded border px-2.5 text-xs font-medium ${
-                        cladogramLayout === 'tree'
-                          ? 'border-[var(--accent-lineage)] bg-[var(--accent-lineage)]/10 text-[var(--text-primary)]'
-                          : 'border-[var(--border-color)] text-[var(--text-secondary)]'
-                      }`}
-                    >
-                      {t('Depth', 'Profundidad', 'Глубина')}
-                    </button>
-                    <button
-                      type="button"
                       onClick={() => onCladogramLayoutChange('cluster')}
+                      title={t(
+                        'Align all branch tips on the same edge',
+                        'Alinear todas las puntas en el mismo borde',
+                        'Выровнять все концы ветвей по одному краю',
+                      )}
                       className={`h-7 cursor-pointer rounded border px-2.5 text-xs font-medium ${
                         cladogramLayout === 'cluster'
                           ? 'border-[var(--accent-lineage)] bg-[var(--accent-lineage)]/10 text-[var(--text-primary)]'
@@ -717,6 +728,22 @@ export function TreeToolbar({
                       }`}
                     >
                       {t('Aligned', 'Alineadas', 'В ряд')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onCladogramLayoutChange('tree')}
+                      title={t(
+                        'Place nodes by Glottolog classification level',
+                        'Ubicar nodos según su nivel de clasificación en Glottolog',
+                        'Разместить узлы по уровню классификации в Glottolog',
+                      )}
+                      className={`h-7 cursor-pointer rounded border px-2.5 text-xs font-medium ${
+                        cladogramLayout === 'tree'
+                          ? 'border-[var(--accent-lineage)] bg-[var(--accent-lineage)]/10 text-[var(--text-primary)]'
+                          : 'border-[var(--border-color)] text-[var(--text-secondary)]'
+                      }`}
+                    >
+                      {t('By levels', 'Por niveles', 'По уровням')}
                     </button>
                   </div>
                 </div>
@@ -732,31 +759,37 @@ export function TreeToolbar({
               <div className="flex items-center gap-1">
                 <button
                   type="button"
-                  onClick={() => onRadialLayoutChange('tree')}
-                  className={`h-7 cursor-pointer rounded border px-2.5 text-xs font-medium ${
-                    radialLayout === 'tree'
-                      ? 'border-[var(--accent-lineage)] bg-[var(--accent-lineage)]/10 text-[var(--text-primary)]'
-                      : 'border-[var(--border-color)] text-[var(--text-secondary)]'
-                  }`}
-                >
-                  {mode === 'radial'
-                    ? t('Depth', 'Profundidad', 'Глубина')
-                    : t('Natural', 'Natural', 'Естеств.')}
-                </button>
-                <button
-                  type="button"
                   onClick={() => onRadialLayoutChange('cluster')}
+                  title={t(
+                    'All tips end on the same horizon (kinship, not age)',
+                    'Todas las puntas llegan al mismo borde (parentesco, no antigüedad)',
+                    'Все концы ветвей на одном уровне (родство, не возраст)',
+                  )}
                   className={`h-7 cursor-pointer rounded border px-2.5 text-xs font-medium ${
                     radialLayout === 'cluster'
                       ? 'border-[var(--accent-lineage)] bg-[var(--accent-lineage)]/10 text-[var(--text-primary)]'
                       : 'border-[var(--border-color)] text-[var(--text-secondary)]'
                   }`}
                 >
-                  {mode === 'tree3d'
-                    ? t('Dome', 'Domo', 'Купол')
-                    : mode === 'organic'
-                      ? t('Even', 'Pareja', 'Ровная')
-                      : t('Ring', 'Anillo', 'Кольцо')}
+                  {mode === 'radial'
+                    ? t('Ring', 'Anillo', 'Кольцо')
+                    : t('Even canopy', 'Copa pareja', 'Ровная крона')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onRadialLayoutChange('tree')}
+                  title={t(
+                    'Branch length reflects Glottolog classification levels, not age',
+                    'El largo refleja niveles de clasificación en Glottolog, no antigüedad',
+                    'Длина ветви отражает уровни классификации в Glottolog, не возраст',
+                  )}
+                  className={`h-7 cursor-pointer rounded border px-2.5 text-xs font-medium ${
+                    radialLayout === 'tree'
+                      ? 'border-[var(--accent-lineage)] bg-[var(--accent-lineage)]/10 text-[var(--text-primary)]'
+                      : 'border-[var(--border-color)] text-[var(--text-secondary)]'
+                  }`}
+                >
+                  {t('By levels', 'Por niveles', 'По уровням')}
                 </button>
               </div>
             </div>
@@ -1154,6 +1187,19 @@ export function TreeToolbar({
             type="button"
             onClick={() => onCladogramLayoutChange(cladogramLayout === 'cluster' ? 'tree' : 'cluster')}
             aria-pressed={cladogramLayout === 'cluster'}
+            title={
+              cladogramLayout === 'cluster'
+                ? t(
+                    'All tips aligned on the same edge (click for classification levels)',
+                    'Todas las puntas alineadas en el mismo borde (pulsa para ver por niveles)',
+                    'Все концы ветвей на одном краю (нажмите для просмотра по уровням)',
+                  )
+                : t(
+                    'Laid out by classification levels (click to align all tips)',
+                    'Distribuido por niveles de clasificación (pulsa para alinear puntas)',
+                    'По уровням классификации (нажмите, чтобы выровнять ветви)',
+                  )
+            }
             className={`inline-flex h-7 cursor-pointer items-center gap-1 rounded border px-2 text-[11px] font-medium whitespace-nowrap transition-colors ${
               cladogramLayout === 'cluster'
                 ? 'border-[var(--accent-secondary)]/50 bg-[var(--accent-secondary)]/10 text-[var(--text-primary)]'
@@ -1161,7 +1207,11 @@ export function TreeToolbar({
             }`}
           >
             <AlignRight className="h-3.5 w-3.5" />
-            <span className="hidden xl:inline">{t('Aligned', 'Alineadas', 'В ряд')}</span>
+            <span className="hidden xl:inline">
+              {cladogramLayout === 'cluster'
+                ? t('Aligned', 'Alineadas', 'В ряд')
+                : t('Levels', 'Niveles', 'Уровни')}
+            </span>
           </button>
         )}
 
@@ -1169,24 +1219,13 @@ export function TreeToolbar({
           <div className="flex items-center gap-0.5" role="group" aria-label={t('Canopy layout', 'Distribución de la copa', 'Форма кроны')}>
             <button
               type="button"
-              onClick={() => onRadialLayoutChange('tree')}
-              aria-pressed={radialLayout === 'tree'}
-              className={`relative inline-flex h-7 cursor-pointer items-center gap-1 rounded px-2 text-[11px] font-medium whitespace-nowrap transition-colors ${
-                radialLayout === 'tree'
-                  ? 'bg-[var(--bg-subtle)] text-[var(--text-primary)]'
-                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]/70'
-              }`}
-            >
-              <Network className="h-3 w-3" />
-              <span>{mode === 'radial' ? t('Depth', 'Profundidad', 'Глубина') : t('Natural', 'Natural', 'Естеств.')}</span>
-              {radialLayout === 'tree' && (
-                <span className="absolute inset-x-1.5 bottom-0 h-[1.5px] rounded-full bg-[var(--accent-lineage)]" />
-              )}
-            </button>
-            <button
-              type="button"
               onClick={() => onRadialLayoutChange('cluster')}
               aria-pressed={radialLayout === 'cluster'}
+              title={t(
+                'All tips end on the same horizon (kinship, not age)',
+                'Todas las puntas llegan al mismo borde (parentesco, no antigüedad)',
+                'Все концы ветвей на одном уровне (родство, не возраст)',
+              )}
               className={`relative inline-flex h-7 cursor-pointer items-center gap-1 rounded px-2 text-[11px] font-medium whitespace-nowrap transition-colors ${
                 radialLayout === 'cluster'
                   ? 'bg-[var(--bg-subtle)] text-[var(--text-primary)]'
@@ -1200,6 +1239,27 @@ export function TreeToolbar({
                   : t('Ring', 'Anillo', 'Кольцо')}
               </span>
               {radialLayout === 'cluster' && (
+                <span className="absolute inset-x-1.5 bottom-0 h-[1.5px] rounded-full bg-[var(--accent-lineage)]" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => onRadialLayoutChange('tree')}
+              aria-pressed={radialLayout === 'tree'}
+              title={t(
+                'Branch length reflects Glottolog classification levels, not age',
+                'El largo refleja niveles de clasificación en Glottolog, no antigüedad',
+                'Длина ветви отражает уровни классификации в Glottolog, не возраст',
+              )}
+              className={`relative inline-flex h-7 cursor-pointer items-center gap-1 rounded px-2 text-[11px] font-medium whitespace-nowrap transition-colors ${
+                radialLayout === 'tree'
+                  ? 'bg-[var(--bg-subtle)] text-[var(--text-primary)]'
+                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]/70'
+              }`}
+            >
+              <Network className="h-3 w-3" />
+              <span>{t('Levels', 'Niveles', 'Уровни')}</span>
+              {radialLayout === 'tree' && (
                 <span className="absolute inset-x-1.5 bottom-0 h-[1.5px] rounded-full bg-[var(--accent-lineage)]" />
               )}
             </button>
@@ -1319,6 +1379,9 @@ export function TreeToolbar({
           </span>
         )}
       </div>
+      <p className="pointer-events-none max-w-[92vw] px-2 text-center text-[10px] leading-tight text-[var(--text-muted)]/90 select-none sm:text-[10.5px]">
+        {scaleNoteText}
+      </p>
     </div>
   );
 }

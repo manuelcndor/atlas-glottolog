@@ -207,7 +207,7 @@ export function OrganicTreeView({
   const nameOf = useCallback((node: TreeNode) => getShortName(node, lang), [lang]);
   const rootName = nameOf(root);
   const [colorMode, setColorMode] = useState<ColorMode>('branch');
-  const [layoutMode, setLayoutMode] = useState<RadialLayoutMode>('tree');
+  const [layoutMode, setLayoutMode] = useState<RadialLayoutMode>('cluster');
   const [proportionalBranches, setProportionalBranches] = useState(true);
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
@@ -1279,9 +1279,13 @@ export function OrganicTreeView({
                       /* Lush layered foliage crown for collapsed subfamilies */
                       <g className="tree-leaf-interactive">
                         <circle
-                          r={crownR + 3}
+                          r={crownR + 3.2}
                           fill={baseColor}
-                          fillOpacity={isDark ? 0.16 : 0.12}
+                          fillOpacity={isDark ? 0.14 : 0.1}
+                          stroke={baseColor}
+                          strokeWidth={1.35}
+                          strokeOpacity={isSelected || isHovered ? 0.95 : 0.72}
+                          strokeDasharray="3.5 2.5"
                           pointerEvents="none"
                         />
                         <ellipse
@@ -1458,6 +1462,11 @@ export function OrganicTreeView({
                       >
                         <title>{nameOf(data)}</title>
                         {labelText}
+                        {isCollapsed && badgeCount && (
+                          <tspan className="font-mono-code" fontSize={9.6} fontWeight={500} fill="var(--text-muted)">
+                            {` ${badgeCount}`}
+                          </tspan>
+                        )}
                       </text>
                     </g>
                   )}

@@ -1178,6 +1178,7 @@ export function RadialTreeView({
                       stroke={strokeAccent}
                       strokeWidth={1.35}
                       strokeOpacity={isHovered || isSelected ? 0.95 : 0.72}
+                      strokeDasharray="2.5 2"
                     />
                   )}
 

@@ -172,15 +172,15 @@ export function computeTree3DLayout(
       const tier = busyFork ? siblingIndex % 3 : 0;
 
       if (layoutMode === 'cluster') {
-        // Sculptural observatory dome: outer leaves sit smoothly on a hemispherical canopy shell.
-        const rShell = isLeaf ? domeRadius : domeRadius * (0.22 + 0.72 * Math.pow(depthFrac, 0.92));
-        const tierTilt = busyFork ? (tier - 1) * 0.14 : 0;
+        // Even canopy shell: all tips share the same horizon so branch length implies kinship, not age.
+        const rShell = isLeaf ? domeRadius : domeRadius * (0.2 + 0.72 * Math.pow(depthFrac, 0.92));
+        const tierTilt = busyFork ? (tier - 1) * 0.1 : 0;
         const elevAngle = isLeaf
-          ? 0.24 * Math.PI + (hashSeed(node.data.id) * 0.14 - 0.04) * Math.PI + tierTilt * 0.35
-          : (0.14 + 0.36 * depthFrac) * Math.PI + tierTilt * 0.25;
-        const clampedElev = Math.max(0.12 * Math.PI, Math.min(0.46 * Math.PI, elevAngle));
+          ? 0.27 * Math.PI + (hashSeed(node.data.id) - 0.5) * 0.06 * Math.PI + tierTilt * 0.22
+          : (0.18 + 0.09 * depthFrac) * Math.PI + tierTilt * 0.16;
+        const clampedElev = Math.max(0.14 * Math.PI, Math.min(0.38 * Math.PI, elevAngle));
         const radialXZ = rShell * Math.cos(clampedElev);
-        const y = rShell * Math.sin(clampedElev) + 12 + (busyFork ? tier * 7 : 0);
+        const y = rShell * Math.sin(clampedElev) + 12 + (busyFork ? tier * 5 : 0);
         const ang = midAngle + (busyFork ? (tier - 1) * 0.025 : 0);
         posMap.set(node, [radialXZ * Math.cos(ang), y, radialXZ * Math.sin(ang)]);
       } else {

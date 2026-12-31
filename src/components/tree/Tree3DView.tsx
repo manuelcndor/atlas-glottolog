@@ -371,7 +371,7 @@ export function Tree3DView({
   const rootName = nameOf(root);
 
   const [colorMode, setColorMode] = useState<ColorMode>('branch');
-  const [layoutMode, setLayoutMode] = useState<RadialLayoutMode>('tree');
+  const [layoutMode, setLayoutMode] = useState<RadialLayoutMode>('cluster');
   const [proportionalBranches, setProportionalBranches] = useState(true);
   const [cameraPreset, setCameraPreset] = useState<Camera3DPreset>('gallery');
   const [autoOrbit, setAutoOrbit] = useState(false);
@@ -1709,6 +1709,7 @@ export function Tree3DView({
         ? ` ${formatCollapsedCount(item.node, showDialects, formatNumber)}`
         : '';
 
+      btn.style.borderStyle = item.isCollapsed && !isMrca && !item.isRoot ? 'dashed' : 'solid';
       if (isMrca) {
         btn.style.backgroundColor = isDark ? '#d97706' : '#b45309';
         btn.style.borderColor = '#fcd34d';
@@ -1738,7 +1739,11 @@ export function Tree3DView({
         btn.textContent = `${shortName}${countText}`;
       } else {
         btn.style.backgroundColor = isDark ? 'rgba(12,17,24,0.78)' : 'rgba(255,252,246,0.86)';
-        btn.style.borderColor = isDark ? 'rgba(148,163,184,0.22)' : 'rgba(122,88,62,0.22)';
+        btn.style.borderColor = item.isCollapsed
+          ? colorHex
+          : isDark
+            ? 'rgba(148,163,184,0.22)'
+            : 'rgba(122,88,62,0.22)';
         btn.style.color = isDark ? '#e5e0d6' : '#27241e';
         btn.style.fontWeight = item.isCollapsed ? '600' : '500';
         btn.textContent = `${shortName}${countText}`;

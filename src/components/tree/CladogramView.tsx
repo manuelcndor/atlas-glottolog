@@ -149,7 +149,7 @@ export function CladogramView({
   const rootName = nameOf(root);
   const [colorMode, setColorMode] = useState<ColorMode>('branch');
   const [branchStyle, setBranchStyle] = useState<BranchStyle>('curved');
-  const [cladogramLayout, setCladogramLayout] = useState<CladogramLayoutMode>('tree');
+  const [cladogramLayout, setCladogramLayout] = useState<CladogramLayoutMode>('cluster');
   const [proportionalBranches, setProportionalBranches] = useState(true);
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
@@ -1109,6 +1109,7 @@ export function CladogramView({
                       stroke={strokeAccent}
                       strokeWidth={1.4}
                       strokeOpacity={isHovered || isSelected ? 0.95 : 0.72}
+                      strokeDasharray="2.5 2"
                     />
                   )}
 
