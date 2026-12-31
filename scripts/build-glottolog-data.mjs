@@ -12,6 +12,7 @@
 
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,22 +27,28 @@ const RAW_DIR = path.join(ROOT_DIR, 'data-raw');
 const OUT_DIR = path.join(ROOT_DIR, 'public', 'data');
 const TREES_DIR = path.join(OUT_DIR, 'trees');
 
+// Every source is pinned to a fixed version and checksum so rebuilds are reproducible.
+// To upgrade one: change the URL, delete its file from data-raw/ and update the checksum.
 const SOURCES = [
   {
     name: 'glottolog_languoid.csv.zip',
+    sha256: '74a6874c4945ca5f9ac2157bcd97d1adf142290e30cd7b854d212648458d15ee',
     url: 'https://zenodo.org/records/24104033/files/glottolog_languoid.csv.zip?download=1',
   },
   {
     name: 'languages.csv',
+    sha256: 'ecadbfd440f3d0c28182f676b7e49c6e38fd3d40774c7ae3d90bf28ca137fe90',
     url: 'https://raw.githubusercontent.com/glottolog/glottolog-cldf/v5.4/cldf/languages.csv',
   },
   {
     name: 'values.csv',
+    sha256: 'f7f39813ed2ff80f71172a1f962b7ac19fb5306ac8aea55af168ad1219e330d7',
     url: 'https://raw.githubusercontent.com/glottolog/glottolog-cldf/v5.4/cldf/values.csv',
   },
   {
     name: 'linguameta.tsv',
-    url: 'https://raw.githubusercontent.com/google-research/url-nlp/main/linguameta/linguameta.tsv',
+    sha256: 'dfd9e3c05be012ecdb42852fa9fd198649a8f61e4dde3927c3d78c770c57ad07',
+    url: 'https://raw.githubusercontent.com/google-research/url-nlp/452a21ad3dae5668c06ceeac21ff073e1e40f9be/linguameta/linguameta.tsv',
   },
 ];
 
@@ -76,6 +83,59 @@ const SPECIAL_ROOT_IDS = new Set([
   'spee1234',
   'book1242',
 ]);
+
+// Special groups whose entries are not natural, attested languages. They stay browsable and
+// searchable but are left out of the headline language and speaker totals.
+const NON_LANGUAGE_ROOT_IDS = new Set([
+  'book1242', // Bookkeeping: retired or spurious entries
+  'unat1236', // Unattested
+  'arti1236', // Artificial languages
+  'spee1234', // Speech registers
+]);
+
+// LinguaMeta records some speaker figures on ISO macrolanguages ("Chinese", "Swahili"...), which
+// have no language node of their own in Glottolog. Each rule below was reviewed by hand. Codes are BCP 47.
+//   to:   member that CLDR treats as the default for the macrolanguage code
+//   mode: 'remainder' -> macrolanguage figure minus the other members' own figures
+//         'value'     -> the figure already describes this member, not the whole group
+//   drop: members whose own figure is a copied or impossible group total
+const MACRO_SPEAKER_RULES = [
+  { macro: 'zh', to: 'cmn', mode: 'remainder' }, // Mandarin repeats the whole Chinese total
+  { macro: 'bnc', to: 'ebk', mode: 'remainder' }, // Eastern Bontok repeats the whole Bontok total
+  { macro: 'grb', drop: ['gbo', 'gec', 'grv', 'gry'] }, // Four Grebo languages repeat the same total
+  { macro: 'mg', to: 'plt', mode: 'remainder', drop: ['xmv'] }, // Antankarana (25M) exceeds all Malagasy (24M)
+  { macro: 'sw', to: 'swh', mode: 'remainder' },
+  { macro: 'et', to: 'ekk', mode: 'remainder' },
+  { macro: 'om', to: 'gaz', mode: 'remainder' },
+  { macro: 'ps', to: 'pbu', mode: 'remainder' },
+  { macro: 'ku', to: 'kmr', mode: 'value' }, // LinguaMeta names this row "Kurmanji Kurdish"
+  { macro: 'ms', to: 'zsm', mode: 'value' }, // 34M cannot include Indonesian (171M), formally a member
+];
+
+// Members that legitimately match their macrolanguage figure (reviewed, no correction needed).
+const REVIEWED_EQUAL_TO_MACRO = new Set(['hdn']); // Northern Haida: 14 speakers
+
+// Default members that inherit endonym, scripts and official status when their own row lacks them.
+const MACRO_METADATA_DEFAULTS = {
+  zh: 'cmn',
+  ar: 'arb',
+  fa: 'pes',
+  sw: 'swh',
+  ms: 'zsm',
+  et: 'ekk',
+  mg: 'plt',
+  om: 'gaz',
+  ps: 'pbu',
+  ku: 'kmr',
+  sq: 'als',
+};
+
+// Wrong values in the pinned LinguaMeta file, cleared before the join.
+const LINGUAMETA_ERRATA = [
+  { code: 'als', field: 'endonym', wrong: 'Schwyzertüütsch' }, // Swiss German name on Tosk Albanian
+  { code: 'lvs', field: 'endonym', wrong: 'Стандард Латвиан' }, // Latvian is not written in Cyrillic
+  { code: 'lvs', field: 'speakers', wrong: 1 }, // Standard Latvian
+];
 
 // Manual primary-macroarea disambiguation only for the few multi-macroarea languages
 // whose own descendant dialects do not break a tie (verified against Glottolog 5.4).
@@ -608,6 +668,9 @@ function parseLinguaMeta(tsvText) {
     assert.ok(i >= 0, `linguameta.tsv missing required column: ${name}`);
     return i;
   };
+  const iBcp = idx('bcp_47_code');
+  const iName = idx('english_name');
+  const iMacroCode = idx('macrolanguage_bcp_47_code');
   const iIso = idx('iso_639_3_code');
   const iEndonym = idx('endonym');
   const iSpeakers = idx('estimated_number_of_speakers');
@@ -620,6 +683,7 @@ function parseLinguaMeta(tsvText) {
 
   const lmByGlottocode = new Map();
   const lmByIso = new Map();
+  const lmByBcp = new Map();
   let rowCount = 0;
 
   for (let r = 1; r < lines.length; r++) {
@@ -642,6 +706,10 @@ function parseLinguaMeta(tsvText) {
     const description = truncateText(cols[iDesc] || '', 180);
 
     const record = {
+      code: (cols[iBcp] || '').trim(),
+      name: (cols[iName] || '').trim(),
+      macroCode: (cols[iMacroCode] || '').trim(),
+      groupSpeakers: null,
       speakers,
       endonym,
       writingSystems,
@@ -651,6 +719,9 @@ function parseLinguaMeta(tsvText) {
       description,
     };
 
+    if (record.code) {
+      lmByBcp.set(record.code, record);
+    }
     if (gc) {
       lmByGlottocode.set(gc, record);
     }
@@ -659,7 +730,97 @@ function parseLinguaMeta(tsvText) {
     }
   }
 
-  return { lmByGlottocode, lmByIso, rowCount };
+  return { lmByGlottocode, lmByIso, lmByBcp, rowCount };
+}
+
+/**
+ * Reconciles macrolanguage figures with their member languages, editing the records in place.
+ * Sets `groupSpeakers` = [macrolanguage name, macrolanguage figure] on every member whose own figure is
+ * missing or was taken from that total, so the UI can explain where the number comes from.
+ */
+function reconcileMacrolanguages(lmByBcp) {
+  const get = (code) => {
+    const record = lmByBcp.get(code);
+    assert.ok(record, `LinguaMeta code not found: ${code}`);
+    return record;
+  };
+
+  for (const { code, field, wrong } of LINGUAMETA_ERRATA) {
+    assert.equal(get(code)[field], wrong, `LinguaMeta erratum no longer applies: ${code}.${field}`);
+    get(code)[field] = null;
+  }
+
+  for (const [macroCode, memberCode] of Object.entries(MACRO_METADATA_DEFAULTS)) {
+    const macro = get(macroCode);
+    const member = get(memberCode);
+    member.endonym ??= macro.endonym;
+    if (member.writingSystems.length === 0) member.writingSystems = macro.writingSystems;
+    if (member.official.length === 0) member.official = macro.official;
+  }
+
+  const membersOf = new Map();
+  for (const record of lmByBcp.values()) {
+    if (!record.macroCode) continue;
+    if (!membersOf.has(record.macroCode)) membersOf.set(record.macroCode, []);
+    membersOf.get(record.macroCode).push(record);
+  }
+  const sumSpeakers = (records) => records.reduce((sum, r) => sum + (r.speakers ?? 0), 0);
+
+  const log = [];
+  const singleLanguageMacros = new Set();
+  for (const rule of MACRO_SPEAKER_RULES) {
+    const macro = get(rule.macro);
+    const members = membersOf.get(rule.macro) ?? [];
+    assert.ok(macro.speakers, `Macrolanguage without speakers: ${rule.macro}`);
+
+    for (const code of rule.drop ?? []) {
+      const member = get(code);
+      assert.ok(member.speakers >= macro.speakers, `Drop rule no longer applies: ${code}`);
+      log.push(`${member.name}: ${member.speakers.toLocaleString('en-US')} -> none (copied ${macro.name} total)`);
+      member.speakers = null;
+    }
+    if (!rule.to) continue;
+
+    const member = get(rule.to);
+    assert.ok(members.includes(member), `${rule.to} is not a member of ${rule.macro}`);
+    assert.ok(
+      member.speakers == null || member.speakers === macro.speakers,
+      `${rule.to} now has its own figure (${member.speakers}); review its rule`
+    );
+    const others = sumSpeakers(members.filter((m) => m !== member));
+    const next = rule.mode === 'value' ? macro.speakers : macro.speakers - others;
+    assert.ok(next > 0, `Non-positive speakers for ${rule.to}: ${next}`);
+    log.push(
+      `${member.name}: ${member.speakers?.toLocaleString('en-US') ?? 'none'} -> ${next.toLocaleString('en-US')} (${rule.mode} of ${macro.name})`
+    );
+    member.speakers = next;
+    member.groupSpeakers = [macro.name, macro.speakers];
+    if (rule.mode === 'value') singleLanguageMacros.add(rule.macro);
+  }
+
+  for (const [macroCode, members] of membersOf) {
+    const macro = lmByBcp.get(macroCode);
+    if (!macro?.speakers) continue;
+
+    // Guard: a member repeating the group total while its siblings also have figures is a double count
+    for (const member of members) {
+      if (member.speakers !== macro.speakers || member.groupSpeakers) continue;
+      const siblings = sumSpeakers(members.filter((m) => m !== member));
+      assert.ok(
+        siblings === 0 || REVIEWED_EQUAL_TO_MACRO.has(member.code),
+        `Possible double count: ${member.name} repeats the ${macro.name} total (${macro.speakers})`
+      );
+    }
+
+    if (singleLanguageMacros.has(macroCode)) continue;
+    for (const member of members) {
+      if (member.speakers == null) member.groupSpeakers = [macro.name, macro.speakers];
+    }
+    // Families joined straight to a macrolanguage row (e.g. Buriat) can also explain a missing total
+    macro.groupSpeakers = [macro.name, macro.speakers];
+  }
+
+  return log;
 }
 
 function shortLevel(level) {
@@ -694,13 +855,23 @@ async function fileExistsNonEmpty(filePath) {
   }
 }
 
+function assertChecksum(src, buf) {
+  const actual = createHash('sha256').update(buf).digest('hex');
+  assert.equal(
+    actual,
+    src.sha256,
+    `Checksum mismatch for ${src.name}. Delete data-raw/${src.name} to download the pinned version again.`
+  );
+}
+
 async function ensureSourcesCached() {
   await fs.mkdir(RAW_DIR, { recursive: true });
   for (const src of SOURCES) {
     const dest = path.join(RAW_DIR, src.name);
     if (await fileExistsNonEmpty(dest)) {
-      const stat = await fs.stat(dest);
-      console.log(`[cache] ${src.name} (${formatBytes(stat.size)})`);
+      const cached = await fs.readFile(dest);
+      assertChecksum(src, cached);
+      console.log(`[cache] ${src.name} (${formatBytes(cached.length)})`);
       continue;
     }
     console.log(`[download] ${src.name} <- ${src.url}`);
@@ -709,7 +880,7 @@ async function ensureSourcesCached() {
       throw new Error(`Failed downloading ${src.url}: HTTP ${res.status} ${res.statusText}`);
     }
     const buf = Buffer.from(await res.arrayBuffer());
-    assert.ok(buf.length > 0, `Downloaded empty file for ${src.name}`);
+    assertChecksum(src, buf);
     await fs.writeFile(dest, buf);
     console.log(`[saved] ${src.name} (${formatBytes(buf.length)})`);
   }
@@ -754,7 +925,8 @@ async function main() {
   const languoidRows = rowsToObjects(parseCsv(languoidText));
   const cldfLangRows = rowsToObjects(parseCsv(languagesText));
   const valueRows = rowsToObjects(parseCsv(valuesText));
-  const { lmByGlottocode, lmByIso, rowCount: linguaMetaRows } = parseLinguaMeta(linguaMetaText);
+  const { lmByGlottocode, lmByIso, lmByBcp, rowCount: linguaMetaRows } = parseLinguaMeta(linguaMetaText);
+  const speakerCorrections = reconcileMacrolanguages(lmByBcp);
 
   console.log(
     `[parse] Rows: languoid=${languoidRows.length}, languages=${cldfLangRows.length}, values=${valueRows.length}, linguameta=${linguaMetaRows}`
@@ -867,6 +1039,8 @@ async function main() {
       aes,
       med,
       directSp,
+      groupSpeakers: lm?.groupSpeakers ?? null,
+      hasDerivedSp: Boolean(lm?.speakers && lm.groupSpeakers && !lm.isMacrolanguage),
       endonym,
       writingSystems: lm?.writingSystems ?? [],
       official: lm?.official ?? [],
@@ -1158,6 +1332,10 @@ async function main() {
     if (node.med != null) out.med = node.med;
     if (node.sp > 0) out.sp = node.sp;
     if (node.l === 'f' && node.spc > 0) out.spc = node.spc;
+    // [macrolanguage name, figure]: source of a derived count, or the only figure there is
+    if (node.groupSpeakers && node.l !== 'd' && (node.sp === 0 || node.hasDerivedSp)) {
+      out.gs = node.groupSpeakers;
+    }
     if (node.endonym) out.en = node.endonym;
     if (node.writingSystems.length > 0) out.ws = node.writingSystems;
     if (node.official.length > 0) out.of = node.official;
@@ -1183,6 +1361,7 @@ async function main() {
 
   // Totals
   let totalLanguages = 0;
+  let totalNonLanguageEntries = 0;
   let totalDialects = 0;
   let totalFamilyNodes = 0;
   let totalRecordedSpeakers = 0;
@@ -1190,7 +1369,9 @@ async function main() {
   let nodesWithMedCount = 0;
   for (const node of nodes.values()) {
     if (node.med != null) nodesWithMedCount++;
-    if (node.l === 'l') {
+    if (node.l === 'l' && NON_LANGUAGE_ROOT_IDS.has(node.rootId)) {
+      totalNonLanguageEntries++;
+    } else if (node.l === 'l') {
       totalLanguages++;
       if (node.sp > 0) {
         totalRecordedSpeakers += node.sp;
@@ -1210,6 +1391,7 @@ async function main() {
       totalFamilies: familyRoots.length,
       totalIsolates: isolateRoots.length,
       totalLanguages,
+      totalNonLanguageEntries,
       totalDialects,
       totalSpecialGroups: specialRoots.length,
       totalRecordedSpeakers,
@@ -1314,7 +1496,7 @@ async function main() {
     'Root classification sum mismatch'
   );
   assert.equal(
-    totalFamilyNodes + totalLanguages + totalDialects,
+    totalFamilyNodes + totalLanguages + totalNonLanguageEntries + totalDialects,
     nodes.size,
     'Level count sum mismatch'
   );
@@ -1382,7 +1564,19 @@ async function main() {
   const indo = treeCache.get('indo1319');
   assert.ok(indo.sp >= 2_500_000_000, `Unexpected Indo-European speakers: ${indo.sp}`);
   assert.ok(indo.spc >= 300, `Unexpected Indo-European recorded languages: ${indo.spc}`);
-  assert.ok(totalRecordedSpeakers <= 12_000_000_000, `Possible double counting! total=${totalRecordedSpeakers}`);
+
+  // Mandarin once carried the total of all Chinese languages on top of its siblings' own figures
+  const sinitic = (await getTreeNode('sino1245', 'sini1245')).node;
+  assert.ok(
+    sinitic.sp >= 1_200_000_000 && sinitic.sp <= 1_350_000_000,
+    `Unexpected Sinitic speakers (double count?): ${sinitic.sp}`
+  );
+  const swahili = (await getTreeNode('atla1278', 'swah1253')).node;
+  assert.ok(swahili.sp >= 100_000_000, `Unexpected Swahili speakers: ${swahili.sp}`);
+  assert.ok(
+    totalRecordedSpeakers >= 9_000_000_000 && totalRecordedSpeakers <= 9_700_000_000,
+    `Unexpected total speakers, review LinguaMeta changes: ${totalRecordedSpeakers}`
+  );
 
   // Validate root tree files exist
   const treeFileList = await fs.readdir(TREES_DIR);
@@ -1428,7 +1622,9 @@ async function main() {
   console.log(`Elapsed: ${elapsedSec}s`);
   console.log(`Total languoids: ${nodes.size}`);
   console.log(`Roots: ${roots.length} (families=${familyRoots.length}, isolates=${isolateRoots.length}, special=${specialRoots.length}; family-level roots incl. special=${familyRoots.length + specialRoots.length})`);
-  console.log(`Levels: familyNodes=${totalFamilyNodes}, languages=${totalLanguages}, dialects=${totalDialects}`);
+  console.log(`Levels: familyNodes=${totalFamilyNodes}, languages=${totalLanguages} (+${totalNonLanguageEntries} non-language entries), dialects=${totalDialects}`);
+  console.log('Macrolanguage speaker corrections:');
+  for (const line of speakerCorrections) console.log(`  - ${line}`);
   console.log(`LinguaMeta matched: glottocode=${lmMatchedByGc}, isoFallback=${lmMatchedByIso}`);
   console.log(`Languages with speakers: ${languagesWithSpeakersCount} / ${totalLanguages} (total recorded speakers: ${totalRecordedSpeakers.toLocaleString('en-US')})`);
   console.log(`Nodes with Glottolog MED: ${nodesWithMedCount}`);

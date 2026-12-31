@@ -13,7 +13,9 @@ export interface DatasetMeta {
   totalLanguoids: number;
   totalFamilies: number;
   totalIsolates: number;
+  /** Excludes bookkeeping, unattested and artificial entries and speech registers */
   totalLanguages: number;
+  totalNonLanguageEntries?: number;
   totalDialects: number;
   totalSpecialGroups: number;
   totalRecordedSpeakers?: number;
@@ -60,6 +62,8 @@ export interface TreeNode {
   med?: MedLevel;
   sp?: number;
   spc?: number;
+  /** Macrolanguage [name, figure]: source of a derived `sp`, or the only figure when `sp` is missing */
+  gs?: [string, number];
   en?: string;
   ws?: string[];
   of?: string[];

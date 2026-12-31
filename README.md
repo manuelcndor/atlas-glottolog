@@ -3,8 +3,8 @@
 Interactive 3D and 2D phylogenetic language tree atlas built from **Glottolog 5.4** and enriched with **Google Research LinguaMeta**.
 
 - **Live site:** https://atlas-glottolog.cloud.run
-- **Coverage:** 27,275 languoids · 237 families · 183 language isolates · 8 special groups · 8,623 languages · 13,773 dialects
-- **Enrichment:** 7,473 LinguaMeta matches · 5,463 languages with estimated L1+L2 speaker counts · 9,342 Glottolog MED documentation ratings · native endonyms · ISO 15924 writing systems · CLDR official status · Wikidata links & descriptions
+- **Coverage:** 27,275 languoids · 237 families · 183 language isolates · 8 special groups · 8,128 languages (plus 495 bookkeeping, unattested, artificial, or speech-register entries) · 13,773 dialects
+- **Enrichment:** 7,473 LinguaMeta matches · 5,389 languages with estimated L1+L2 speaker counts · 9,342 Glottolog MED documentation ratings · native endonyms · ISO 15924 writing systems · CLDR official status · Wikidata links & descriptions
 
 ## Features
 
@@ -53,7 +53,11 @@ bun run data:build
 - `languages.csv` & `values.csv` (Glottolog 5.4 CLDF)
 - `linguameta.tsv` (Google Research `url-nlp`)
 
-> **Speaker aggregation note:** Direct L1+L2 speaker counts are attached only to language/dialect nodes and summed strictly bottom-up for families so ISO macrolanguages never double-count member languages. Multilingual speakers may legitimately appear in more than one language's L1+L2 estimate.
+All four sources are pinned to a fixed version and verified by SHA-256, so the build is reproducible. To upgrade one, change its URL and checksum in `SOURCES` and delete the cached file.
+
+> **Speaker aggregation note:** Direct L1+L2 speaker counts are attached only to language/dialect nodes and summed strictly bottom-up for families. Multilingual speakers may legitimately appear in more than one language's L1+L2 estimate.
+>
+> **Macrolanguages:** LinguaMeta records some figures on ISO macrolanguages (Chinese, Swahili, Malagasy…) and sometimes repeats that total on one member. `MACRO_SPEAKER_RULES` lists every reviewed correction: usually the default member gets the macrolanguage figure minus its siblings' own figures. When a figure cannot be split (Arabic, Zhuang…), it is stored in `gs` and shown as a joint figure, never added to totals. The build fails if a new double count appears.
 
 ## Project Structure
 

@@ -2616,6 +2616,15 @@ export function PanoramaView({
                     `Филогения, макрорегионы, география, сохранность AES и глубина документации MED · Выпуск ${meta.releaseDate}`,
                   )}
                 </p>
+                {meta.totalNonLanguageEntries ? (
+                  <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+                    {t(
+                      `The total of ${formatNumber(meta.totalLanguages)} languages leaves out ${formatNumber(meta.totalNonLanguageEntries)} retired, unattested, artificial, or speech-register entries.`,
+                      `El total de ${formatNumber(meta.totalLanguages)} lenguas deja fuera ${formatNumber(meta.totalNonLanguageEntries)} entradas retiradas, no atestiguadas, artificiales o de registros de habla.`,
+                      `В общее число языков (${formatNumber(meta.totalLanguages)}) не входят исключённые, незасвидетельствованные и искусственные языки и речевые регистры (всего ${formatNumber(meta.totalNonLanguageEntries)}).`,
+                    )}
+                  </p>
+                ) : null}
               </div>
 
               {meta.enrichmentSource && (
