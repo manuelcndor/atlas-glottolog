@@ -63,7 +63,11 @@ interface LabelEntry {
   width: number;
   height: number;
   alwaysShow: boolean;
+  isNextStep: boolean;
 }
+
+const NO_LABEL_SHIFT = [0];
+const NEXT_STEP_LABEL_SHIFTS = [0, -27, 40, -54, 67];
 
 interface SapParticleData {
   links: Tree3DLinkLayout[];
@@ -328,6 +332,8 @@ export function Tree3DView({
   const glowTexRef = useRef<THREE.CanvasTexture | null>(null);
 
   const flyGoalRef = useRef<{ pos: THREE.Vector3; target: THREE.Vector3 } | null>(null);
+  const [frameRequest, setFrameRequest] = useState<{ id: string } | null>(null);
+  const lastActivationRef = useRef(-Infinity);
   const bloomStartRef = useRef<number>(0);
   const lastRootIdRef = useRef<string | null>(null);
   const lastFocusVersionRef = useRef(focusVersion);
@@ -377,6 +383,31 @@ export function Tree3DView({
     const target = selectedNode ?? root;
     return getNodeColor(target, colorMode, isDark, cladeColorMap);
   }, [selectedNode, root, colorMode, isDark, cladeColorMap]);
+
+  // Shared by crowns and labels: open a branch and move into it, or fold it when already selected
+  const activateNode = useCallback((id: string) => {
+    const item = layoutRef.current.nodeById.get(id);
+    if (!item) return;
+
+    // The second half of a double click must not undo the first, nor hit what moved under the pointer
+    const now = performance.now();
+    const sinceLast = now - lastActivationRef.current;
+    lastActivationRef.current = now;
+    if (sinceLast < 350) return;
+
+    const cb = callbacksRef.current;
+    setShowHint(false);
+    setAutoOrbit(false);
+    setTooltip(null);
+
+    if (item.isExpanded && !item.isRoot && cb.selectedNodeId === id) {
+      cb.onToggleExpand(id);
+      return;
+    }
+    cb.onSelectNode(item.node);
+    if (item.isCollapsed) cb.onToggleExpand(id);
+    if (item.hasChildren) setFrameRequest({ id });
+  }, []);
 
   // Keep latest callbacks in refs for imperative DOM / pointer handlers
   const callbacksRef = useRef({
@@ -516,7 +547,6 @@ export function Tree3DView({
     controls.autoRotateSpeed = 0.55;
 
     controls.addEventListener('start', () => {
-      flyGoalRef.current = null;
       setShowHint(false);
       setAutoOrbit(false);
     });
@@ -588,7 +618,10 @@ export function Tree3DView({
     };
 
     const handlePointerMove = (e: PointerEvent) => {
-      if (pointerDownPosRef.current && e.buttons > 0) {
+      const start = pointerDownPosRef.current;
+      if (start && e.buttons > 0) {
+        // A real drag takes over the camera; a plain press does not interrupt its flight
+        if (Math.hypot(e.clientX - start.x, e.clientY - start.y) >= 6) flyGoalRef.current = null;
         return; // Avoid raycasting during active drag orbit
       }
       const id = pickNodeAt(e.clientX, e.clientY);
@@ -622,29 +655,11 @@ export function Tree3DView({
       if (Math.hypot(e.clientX - start.x, e.clientY - start.y) >= 6) return;
 
       const id = pickNodeAt(e.clientX, e.clientY);
-      if (!id) return;
-      const layoutItem = layoutRef.current.nodeById.get(id);
-      if (!layoutItem) return;
-      const cb = callbacksRef.current;
-      setShowHint(false);
-
-      if (layoutItem.isCollapsed) {
-        cb.onSelectNode(layoutItem.node);
-        cb.onToggleExpand(id);
-      } else if (layoutItem.isExpanded && !layoutItem.isRoot && cb.selectedNodeId === id) {
-        cb.onToggleExpand(id);
-      } else {
-        cb.onSelectNode(layoutItem.node);
-      }
+      if (id) activateNode(id);
     };
 
-    const handleDoubleClick = (e: MouseEvent) => {
-      const id = pickNodeAt(e.clientX, e.clientY);
-      if (!id) return;
-      const layoutItem = layoutRef.current.nodeById.get(id);
-      if (layoutItem && layoutItem.hasChildren && !layoutItem.isRoot) {
-        callbacksRef.current.onToggleExpand(id);
-      }
+    const handleWheel = () => {
+      flyGoalRef.current = null;
     };
 
     const handlePointerLeave = () => {
@@ -657,7 +672,7 @@ export function Tree3DView({
     renderer.domElement.addEventListener('pointermove', handlePointerMove);
     renderer.domElement.addEventListener('pointerup', handlePointerUp);
     renderer.domElement.addEventListener('pointerleave', handlePointerLeave);
-    renderer.domElement.addEventListener('dblclick', handleDoubleClick);
+    renderer.domElement.addEventListener('wheel', handleWheel, { passive: true });
 
     let rafId = 0;
     let lastTime = performance.now();
@@ -780,23 +795,30 @@ export function Tree3DView({
           const hw = entry.width * 0.5;
           const hh = entry.height * 0.5;
           const x1 = sx - hw;
-          const y1 = sy - hh - 10;
           const x2 = sx + hw;
-          const y2 = sy + hh - 10;
+          // Next-step names stack above or below their node instead of disappearing
+          const shift = entry.alwaysShow
+            ? 0
+            : (entry.isNextStep ? NEXT_STEP_LABEL_SHIFTS : NO_LABEL_SHIFT).find(
+                (dy) =>
+                  !tmpPlaced.some(
+                    (b) =>
+                      !(
+                        x2 + 6 < b.x1 ||
+                        x1 - 6 > b.x2 ||
+                        sy + hh - 10 + dy + 4 < b.y1 ||
+                        sy - hh - 10 + dy - 4 > b.y2
+                      ),
+                  ),
+              );
 
-          const collides =
-            !entry.alwaysShow &&
-            tmpPlaced.some(
-              (b) => !(x2 + 6 < b.x1 || x1 - 6 > b.x2 || y2 + 4 < b.y1 || y1 - 4 > b.y2),
-            );
-
-          if (collides) {
+          if (shift === undefined) {
             entry.el.style.opacity = '0';
             entry.el.style.pointerEvents = 'none';
             continue;
           }
 
-          tmpPlaced.push({ x1, y1, x2, y2 });
+          tmpPlaced.push({ x1, y1: sy - hh - 10 + shift, x2, y2: sy + hh - 10 + shift });
           if (!entry.alwaysShow) placedNonPriority += 1;
 
           const depthFade = entry.alwaysShow
@@ -805,7 +827,7 @@ export function Tree3DView({
           entry.el.style.opacity = depthFade.toFixed(2);
           entry.el.style.pointerEvents = 'auto';
           entry.el.style.zIndex = String(entry.alwaysShow ? 20 : 10);
-          entry.el.style.transform = `translate3d(${(sx - hw).toFixed(1)}px, ${(sy - hh - 12).toFixed(1)}px, 0)`;
+          entry.el.style.transform = `translate3d(${(sx - hw).toFixed(1)}px, ${(sy - hh - 12 + shift).toFixed(1)}px, 0)`;
         }
       }
     };
@@ -820,7 +842,7 @@ export function Tree3DView({
       renderer.domElement.removeEventListener('pointermove', handlePointerMove);
       renderer.domElement.removeEventListener('pointerup', handlePointerUp);
       renderer.domElement.removeEventListener('pointerleave', handlePointerLeave);
-      renderer.domElement.removeEventListener('dblclick', handleDoubleClick);
+      renderer.domElement.removeEventListener('wheel', handleWheel);
       controls.dispose();
       disposeObject3D(scene);
       glowTex.dispose();
@@ -1498,6 +1520,11 @@ export function Tree3DView({
     if (isSingleLeafRoot) return;
 
     const entries: LabelEntry[] = [];
+    // One step down or up from the selection must stay readable, so both are clickable
+    const selectedParentId = selectedNodeId ? layout.nodeById.get(selectedNodeId)?.parentId : null;
+    const isNextStep = (item: Tree3DNodeLayout) =>
+      Boolean(selectedNodeId) &&
+      (item.parentId === selectedNodeId || item.node.id === selectedParentId);
     const sortedNodes = [...layout.nodes].sort((a, b) => {
       const score = (item: Tree3DNodeLayout) => {
         if (comparison?.mrca.id === item.node.id) return 100;
@@ -1506,6 +1533,7 @@ export function Tree3DView({
         if (item.isRoot) return 90;
         if (comparison?.nodeA.id === item.node.id || comparison?.nodeB.id === item.node.id) return 88;
         if (hasActiveFilter && filterMatchIds?.has(item.node.id)) return 82;
+        if (isNextStep(item)) return 81;
         if (item.isCollapsed) return 60 + Math.min(20, Math.log10(item.node.lc + 1) * 7);
         if (activeLineageIds.has(item.node.id)) return 52;
         if (item.node.l === 'l') return 35;
@@ -1575,13 +1603,7 @@ export function Tree3DView({
 
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
-        const cb = callbacksRef.current;
-        if (item.isCollapsed) {
-          cb.onSelectNode(item.node);
-          cb.onToggleExpand(id);
-        } else {
-          cb.onSelectNode(item.node);
-        }
+        activateNode(id);
       });
 
       layer.appendChild(btn);
@@ -1593,10 +1615,19 @@ export function Tree3DView({
         id,
         el: btn,
         worldPos: new THREE.Vector3(item.pos[0], item.pos[1] + yLift, item.pos[2]),
-        priority: alwaysShow ? 100 : item.isCollapsed ? 60 : activeLineageIds.has(id) ? 50 : 20,
+        priority: alwaysShow
+          ? 100
+          : isNextStep(item)
+            ? 80
+            : item.isCollapsed
+              ? 60
+              : activeLineageIds.has(id)
+                ? 50
+                : 20,
         width: estW,
         height: 21,
         alwaysShow,
+        isNextStep: isNextStep(item),
       });
     }
 
@@ -1684,6 +1715,37 @@ export function Tree3DView({
       target,
     };
   }, [focusVersion, selectedNodeId, layout.nodeById, isSingleLeafRoot]);
+
+  // Frame a branch the user just opened together with its children and parent
+  useEffect(() => {
+    const camera = cameraRef.current;
+    const controls = controlsRef.current;
+    if (!frameRequest || !camera || !controls) return;
+    const { nodeById, nodes, center, boundingRadius } = layoutRef.current;
+    const item = nodeById.get(frameRequest.id);
+    if (!item) return;
+
+    if (item.isRoot) {
+      flyGoalRef.current = getPresetCameraPose('gallery', center, boundingRadius, false, camera.aspect);
+      return;
+    }
+
+    const box = new THREE.Box3().expandByPoint(new THREE.Vector3(...item.pos));
+    for (const other of nodes) {
+      if (other.parentId === item.node.id || other.node.id === item.parentId) {
+        box.expandByPoint(new THREE.Vector3(...other.pos));
+      }
+    }
+    const target = box.getCenter(new THREE.Vector3());
+    // Margin leaves room for crowns and name labels
+    const radius = box.getSize(new THREE.Vector3()).length() / 2 + 12;
+    const halfV = THREE.MathUtils.degToRad(camera.fov / 2);
+    const halfH = Math.atan(Math.tan(halfV) * camera.aspect);
+    const dist = Math.min(1800, Math.max(56, radius / Math.sin(Math.min(halfV, halfH))));
+    const dir = camera.position.clone().sub(controls.target);
+    if (dir.lengthSq() < 1) dir.set(1, 0.6, 1.2);
+    flyGoalRef.current = { pos: target.clone().add(dir.setLength(dist)), target };
+  }, [frameRequest]);
 
   const handleCameraPreset = useCallback(
     (preset: Camera3DPreset) => {
@@ -1885,9 +1947,9 @@ export function Tree3DView({
       {showHint && !isSingleLeafRoot && (
         <div className="pointer-events-none absolute top-3 left-3 z-20 hidden rounded-full border border-[var(--border-color)] bg-[var(--bg-panel)]/85 px-3 py-1 text-[10.5px] font-medium text-[var(--text-secondary)] shadow-sm backdrop-blur-md sm:inline-flex">
           {t(
-            'Drag to orbit · Scroll to zoom · Click a crown to bloom',
-            'Arrastra para orbitar · Rueda para zoom · Pulsa una copa',
-            'Тяните для вращения · Колесо — зум · Нажмите на крону',
+            'Drag to orbit · Scroll to zoom · Click a crown or name to go in',
+            'Arrastra para orbitar · Rueda para zoom · Pulsa una copa o un nombre para entrar',
+            'Тяните для вращения · Колесо — зум · Нажмите на крону или название',
           )}
         </div>
       )}
