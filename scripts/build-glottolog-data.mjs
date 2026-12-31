@@ -1309,6 +1309,7 @@ async function main() {
       aes: root.aes,
       lat: root.lat,
       lon: root.lon,
+      es: spanishDisplayName(root) ?? undefined,
     });
   }
 
@@ -1448,15 +1449,10 @@ async function main() {
         combinedAlt = baseAlias ? `${baseAlias}|${node.endonym}` : node.endonym;
       }
     }
-    return [
-      node.id,
-      node.name,
-      node.l,
-      node.rootId,
-      node.iso ?? '',
-      macroIdx,
-      combinedAlt,
-    ];
+    const row = [node.id, node.name, node.l, node.rootId, node.iso ?? '', macroIdx, combinedAlt];
+    const es = spanishDisplayName(node);
+    if (es) row.push(es);
+    return row;
   });
 
   const searchIndex = {

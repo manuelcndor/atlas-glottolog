@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { loadSearchIndex } from '../lib/dataClient';
 import { pluralRu, useLang } from '../lib/i18n';
+import { getDisplayName } from '../lib/names';
 import {
   formatLevelLabel,
   getMacroareaColor,
@@ -99,17 +100,20 @@ const COMPARE_SUGGESTED_RU = [
   'Арабский',
 ];
 
-function getMatchedAlias(result: SearchResult, normalizedQuery: string): string | null {
+function getMatchedAlias(
+  result: SearchResult,
+  shownNames: string[],
+  normalizedQuery: string,
+): string | null {
   if (!result.alt || !normalizedQuery) return null;
-  const nameNorm = normalizeSearch(result.name);
-  if (nameNorm.includes(normalizedQuery)) return null;
+  if (shownNames.some((name) => normalizeSearch(name).includes(normalizedQuery))) return null;
 
   const tokens = result.alt
     .split(/[|,;/]+/)
     .map((t) => t.trim())
     .filter(Boolean);
   const matching = tokens.find((t) => normalizeSearch(t).includes(normalizedQuery));
-  return matching ?? (tokens.length > 0 ? tokens[0] : null);
+  return matching ?? null;
 }
 
 export function GlobalSearch({
@@ -517,7 +521,10 @@ export function GlobalSearch({
                   result.rootKind,
                   lang,
                 );
-                const matchedAlias = getMatchedAlias(result, normalizedQuery);
+                const displayName = getDisplayName(result.node, lang);
+                const otherNames = displayName === result.name ? [] : [result.name];
+                const matchedAlias = getMatchedAlias(result, [displayName, ...otherNames], normalizedQuery);
+                if (matchedAlias) otherNames.push(matchedAlias);
                 const isHiddenDialect = !showDialects && result.level === 'd';
                 const isHiddenSpecial = !showSpecial && result.rootKind === 'special';
                 const macroColor = result.macroarea
@@ -540,11 +547,11 @@ export function GlobalSearch({
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <span className="font-serif-editorial truncate text-[0.98rem] font-medium text-[var(--text-primary)]">
-                          {result.name}
+                          {displayName}
                         </span>
-                        {matchedAlias && (
+                        {otherNames.length > 0 && (
                           <span className="truncate text-xs text-[var(--text-muted)] italic">
-                            ({matchedAlias})
+                            ({otherNames.join(', ')})
                           </span>
                         )}
                         <span
@@ -584,7 +591,7 @@ export function GlobalSearch({
                             <span className="text-[var(--text-muted)]">
                               {t('Family:', 'Familia:', 'Семья:')}
                             </span>{' '}
-                            {result.rootName}
+                            {getDisplayName(result.rootNode, lang)}
                           </span>
                         )}
                         {result.macroarea && (

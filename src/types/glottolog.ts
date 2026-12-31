@@ -1,3 +1,5 @@
+import type { NamedNode } from '../lib/names';
+
 export type LanguoidLevel = 'family' | 'language' | 'dialect';
 export type ShortLevel = 'f' | 'l' | 'd';
 export type RootKind = 'family' | 'isolate' | 'special';
@@ -43,6 +45,8 @@ export interface RootSummary {
   aes: AesLevel | null;
   lat: number | null;
   lon: number | null;
+  /** Curated Spanish name */
+  es?: string;
 }
 
 export interface OverviewData {
@@ -85,7 +89,8 @@ export interface SearchIndexFile {
   macroareas: string[];
   rootNames: Record<string, string>;
   rootKinds: Record<string, RootKind>;
-  items: [string, string, ShortLevel, string, string, number, string][];
+  /** The last value, a curated Spanish name, is missing in most rows */
+  items: [string, string, ShortLevel, string, string, number, string, string?][];
 }
 
 export type AppView = 'panorama' | 'tree3d' | 'organic' | 'cladogram' | 'radial';
@@ -107,14 +112,10 @@ export interface MrcaComparison {
 }
 
 export interface CrossFamilyComparison {
-  nodeAName: string;
-  nodeAId: string;
-  familyAId: string;
-  familyAName: string;
-  nodeBName: string;
-  nodeBId: string;
-  familyBId: string;
-  familyBName: string;
+  nodeA: NamedNode;
+  familyA: NamedNode;
+  nodeB: NamedNode;
+  familyB: NamedNode;
 }
 
 export interface TreeCanvasProps {

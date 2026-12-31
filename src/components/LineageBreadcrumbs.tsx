@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { pluralRu, useLang, type UiLang } from '../lib/i18n';
+import { getDisplayName, getShortName, rootAsNode } from '../lib/names';
 import { getMacroareaColor } from '../lib/theme';
 import { normalizeSearch } from '../lib/treeUtils';
 import type { AesFilterMode, RootSummary, TreeNode } from '../types/glottolog';
@@ -171,6 +172,7 @@ export function LineageBreadcrumbs({
       if (!q) return true;
       return (
         normalizeSearch(r.name).includes(q) ||
+        normalizeSearch(getDisplayName(rootAsNode(r), lang)).includes(q) ||
         normalizeSearch(r.id).includes(q) ||
         (r.iso ? normalizeSearch(r.iso).includes(q) : false)
       );
@@ -178,10 +180,15 @@ export function LineageBreadcrumbs({
 
     return {
       families: available.filter((r) => r.kind === 'family'),
-      isolates: available.filter((r) => r.kind === 'isolate'),
+      // All have one language, so only the name orders them
+      isolates: available
+        .filter((r) => r.kind === 'isolate')
+        .sort((a, b) =>
+          getDisplayName(rootAsNode(a), lang).localeCompare(getDisplayName(rootAsNode(b), lang), lang),
+        ),
       special: available.filter((r) => r.kind === 'special'),
     };
-  }, [roots, filterText, showSpecial, familyRootId]);
+  }, [roots, filterText, showSpecial, familyRootId, lang]);
 
   const isFocusedSubtree =
     Boolean(focusedSubtreeNode) && focusedSubtreeNode!.id !== familyRootId;
@@ -281,7 +288,7 @@ export function LineageBreadcrumbs({
                             }}
                             aria-hidden="true"
                           />
-                          <span className="truncate">{root.name}</span>
+                          <span className="truncate">{getDisplayName(rootAsNode(root), lang)}</span>
                         </span>
                         <span className="font-mono-code shrink-0 text-[10px] text-[var(--text-muted)]">
                           {formatNumber(root.languageCount)}
@@ -318,7 +325,7 @@ export function LineageBreadcrumbs({
                             }}
                             aria-hidden="true"
                           />
-                          <span className="truncate">{root.name}</span>
+                          <span className="truncate">{getDisplayName(rootAsNode(root), lang)}</span>
                         </span>
                         <span className="font-mono-code shrink-0 text-[10px] text-[var(--text-muted)]">
                           {root.iso ?? root.id}
@@ -347,7 +354,7 @@ export function LineageBreadcrumbs({
                             : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
                         }`}
                       >
-                        <span className="truncate">{root.name}</span>
+                        <span className="truncate">{getDisplayName(rootAsNode(root), lang)}</span>
                         <span className="font-mono-code shrink-0 text-[10px] text-[var(--text-muted)]">
                           {formatNumber(root.languageCount)}
                         </span>
@@ -410,7 +417,7 @@ export function LineageBreadcrumbs({
                         : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
                     }`}
                   >
-                    {node.n}
+                    {getShortName(node, lang)}
                   </button>
                 </span>
               );
@@ -433,7 +440,7 @@ export function LineageBreadcrumbs({
             <span className="max-w-[180px] truncate text-[var(--text-secondary)]">
               {t('Focused subtree:', 'Subárbol enfocado:', 'Фокус на поддереве:')}{' '}
               <strong className="font-medium text-[var(--text-primary)]">
-                {focusedSubtreeNode.n}
+                {getShortName(focusedSubtreeNode, lang)}
               </strong>
             </span>
             <button
@@ -455,9 +462,9 @@ export function LineageBreadcrumbs({
             onClick={onClearFocus}
             className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border border-[var(--accent-secondary)]/40 bg-[var(--accent-secondary)]/10 px-2 text-[11px] font-medium text-[var(--accent-secondary)] transition-colors hover:bg-[var(--accent-secondary)] hover:text-white xl:hidden"
             title={t(
-              `Focused subtree: ${focusedSubtreeNode.n}. Back to ${familyRootName}`,
-              `Subárbol enfocado: ${focusedSubtreeNode.n}. Volver a ${familyRootName}`,
-              `Поддерево: ${focusedSubtreeNode.n}. Назад к ${familyRootName}`,
+              `Focused subtree: ${getShortName(focusedSubtreeNode, lang)}. Back to ${familyRootName}`,
+              `Subárbol enfocado: ${getShortName(focusedSubtreeNode, lang)}. Volver a ${familyRootName}`,
+              `Поддерево: ${getShortName(focusedSubtreeNode, lang)}. Назад к ${familyRootName}`,
             )}
           >
             <Undo2 className="h-3 w-3" />

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Globe2, Minimize2, X } from 'lucide-react';
 import { pluralRu, useLang } from '../lib/i18n';
+import { getDisplayName, getShortName } from '../lib/names';
 import type { GeoPoint } from '../lib/treeUtils';
 
 interface WorldMiniMapProps {
@@ -104,6 +105,7 @@ export function WorldMiniMap({
   );
 
   const beaconPoint = selectedPoints.length === 1 ? selectedPoints[0] : null;
+  const beaconName = beaconPoint ? getShortName(beaconPoint.node, lang) : '';
   const beaconXY = beaconPoint ? projectWorldPoint(beaconPoint.lat, beaconPoint.lon) : null;
 
   const oceanFill = isDark ? 'rgba(18, 25, 34, 0.92)' : 'rgba(235, 230, 217, 0.6)';
@@ -266,9 +268,7 @@ export function WorldMiniMap({
                 strokeLinejoin: 'round',
               }}
             >
-              {beaconPoint.name.length > 22
-                ? `${beaconPoint.name.slice(0, 21).trimEnd()}…`
-                : beaconPoint.name}
+              {beaconName.length > 22 ? `${beaconName.slice(0, 21).trimEnd()}…` : beaconName}
             </text>
           </g>
         )}
@@ -284,7 +284,7 @@ export function WorldMiniMap({
             bottom: hovered.y > 95 ? `${Math.min(68, ((152 - hovered.y) / 144) * 100 + 4)}%` : undefined,
           }}
         >
-          {hovered.pt.name}
+          {getDisplayName(hovered.pt.node, lang)}
         </div>
       )}
     </div>

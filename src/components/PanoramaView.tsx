@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   hierarchy,
   treemap,
@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { fitLines } from '../lib/fitLines';
 import { pluralRu, useLang, type UiLang } from '../lib/i18n';
+import { getDisplayName, rootAsNode } from '../lib/names';
 import { RUSSIAN_ALIASES } from '../lib/russianAliases';
 import {
   MACROAREA_ORDER,
@@ -426,6 +427,7 @@ export function PanoramaView({
   onStartJourney,
 }: PanoramaViewProps) {
   const { lang, t, formatNumber } = useLang();
+  const nameOf = useCallback((root: RootSummary) => getDisplayName(rootAsNode(root), lang), [lang]);
   const { meta, roots } = overview;
 
   const [isMac, setIsMac] = useState(true);
@@ -587,9 +589,9 @@ export function PanoramaView({
     if (isolate) return { color: isolate.color, label: isolate.label[lang] };
     return {
       color: '#ec7c60',
-      label: activeHeroRoot?.name ?? 'Indo-European',
+      label: activeHeroRoot ? nameOf(activeHeroRoot) : 'Indo-European',
     };
-  }, [activeHeroId, activeHeroRoot, lang]);
+  }, [activeHeroId, activeHeroRoot, lang, nameOf]);
 
   // Located origins for Act 2 World Map
   const allLocatedRoots = useMemo(() => {
@@ -644,7 +646,7 @@ export function PanoramaView({
         (a, b) =>
           getMetricValue(b) - getMetricValue(a) ||
           b.languageCount - a.languageCount ||
-          a.name.localeCompare(b.name, locale),
+          nameOf(a).localeCompare(nameOf(b), locale),
       )
       .slice(0, treemapLimit);
 
@@ -728,7 +730,7 @@ export function PanoramaView({
       if (activeTab !== 'all' && r.kind !== activeTab) return false;
       if (selectedMacroarea !== 'all' && r.macroarea !== selectedMacroarea) return false;
       if (q) {
-        const nameMatch = normalizeSearch(r.name).includes(q);
+        const nameMatch = [r.name, nameOf(r)].some((name) => normalizeSearch(name).includes(q));
         const endonymMatch = r.endonym ? normalizeSearch(r.endonym).includes(q) : false;
         const idMatch = normalizeSearch(r.id).includes(q);
         const isoMatch = r.iso ? normalizeSearch(r.iso).includes(q) : false;
@@ -750,31 +752,31 @@ export function PanoramaView({
         return (
           b.speakerCount - a.speakerCount ||
           b.languageCount - a.languageCount ||
-          a.name.localeCompare(b.name, locale)
+          nameOf(a).localeCompare(nameOf(b), locale)
         );
       }
       if (sortBy === 'languages') {
-        return b.languageCount - a.languageCount || a.name.localeCompare(b.name, locale);
+        return b.languageCount - a.languageCount || nameOf(a).localeCompare(nameOf(b), locale);
       }
       if (sortBy === 'depth') {
         return (
           b.maxDepth - a.maxDepth ||
           b.languageCount - a.languageCount ||
-          a.name.localeCompare(b.name, locale)
+          nameOf(a).localeCompare(nameOf(b), locale)
         );
       }
       if (sortBy === 'subfamilies') {
         return (
           b.subfamilyCount - a.subfamilyCount ||
           b.languageCount - a.languageCount ||
-          a.name.localeCompare(b.name, locale)
+          nameOf(a).localeCompare(nameOf(b), locale)
         );
       }
-      return a.name.localeCompare(b.name, locale);
+      return nameOf(a).localeCompare(nameOf(b), locale);
     });
 
     return result;
-  }, [roots, showSpecial, activeTab, selectedMacroarea, localQuery, sortBy, lang]);
+  }, [roots, showSpecial, activeTab, selectedMacroarea, localQuery, sortBy, lang, nameOf]);
 
   const visibleRoots = useMemo(
     () => filteredRoots.slice(0, visibleLimit),
@@ -1787,7 +1789,7 @@ export function PanoramaView({
                   >
                     <div className="flex items-start justify-between gap-2">
                       <span className="font-serif-editorial text-sm leading-tight font-semibold text-[var(--text-primary)]">
-                        {hoveredMapRoot.root.name}
+                        {nameOf(hoveredMapRoot.root)}
                       </span>
                       <span
                         className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full"
@@ -1918,8 +1920,8 @@ export function PanoramaView({
                           tabIndex={0}
                           aria-label={
                             treemapMetric === 'speakers'
-                              ? `${root.name} (~${formatSpeakerCompact(root.speakerCount, lang)} ${t('speakers', 'hablantes', 'нос.')})`
-                              : `${root.name} (${formatNumber(root.languageCount)} ${formatLangWord(root.languageCount)})`
+                              ? `${nameOf(root)} (~${formatSpeakerCompact(root.speakerCount, lang)} ${t('speakers', 'hablantes', 'нос.')})`
+                              : `${nameOf(root)} (${formatNumber(root.languageCount)} ${formatLangWord(root.languageCount)})`
                           }
                           onMouseMove={(e) => {
                             const rect = treemapContainerRef.current?.getBoundingClientRect();
@@ -1956,7 +1958,7 @@ export function PanoramaView({
                               fill={isDark ? '#0e1217' : '#ffffff'}
                               pointerEvents="none"
                             >
-                              {truncateLabel(root.name, maxChars)}
+                              {truncateLabel(nameOf(root), maxChars)}
                             </text>
                           )}
                           {canShowCount && (
@@ -1986,7 +1988,7 @@ export function PanoramaView({
                     style={{ left: treemapTooltipLeft, top: treemapTooltipTop }}
                   >
                     <div className="font-serif-editorial text-sm font-semibold text-[var(--text-primary)]">
-                      {hoveredCell.root.name}
+                      {nameOf(hoveredCell.root)}
                     </div>
                     <div className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
                       {getMacroareaName(hoveredCell.root.macroarea, lang)}
@@ -2194,7 +2196,7 @@ export function PanoramaView({
               <p className="text-xs text-[var(--text-muted)]">
                 {t('Preview launches:', 'Al abrir verás:', 'Откроется семья:')}{' '}
                 <strong className="font-medium text-[var(--text-primary)]">
-                  {flagshipRoot.name}
+                  {nameOf(flagshipRoot)}
                 </strong>
               </p>
             )}
@@ -2552,7 +2554,6 @@ export function PanoramaView({
               <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {visibleRoots.map((root) => {
                   const macroColor = getMacroareaColor(root.macroarea, isDark);
-                  const ruAlias = lang === 'ru' ? RUSSIAN_ALIASES[root.id]?.split(',')[0]?.trim() : null;
                   return (
                     <article
                       key={root.id}
@@ -2562,18 +2563,12 @@ export function PanoramaView({
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <h3 className="font-serif-editorial truncate text-base font-medium text-[var(--text-primary)]">
-                              {root.name}
+                              {nameOf(root)}
                             </h3>
-                            {ruAlias && ruAlias.toLowerCase() !== root.name.toLowerCase() ? (
+                            {(nameOf(root) !== root.name || root.endonym) && (
                               <p className="truncate text-[11px] text-[var(--text-muted)] italic">
-                                {ruAlias}
+                                {nameOf(root) !== root.name ? root.name : root.endonym}
                               </p>
-                            ) : (
-                              root.endonym && (
-                                <p className="truncate text-[11px] text-[var(--text-muted)] italic">
-                                  {root.endonym}
-                                </p>
-                              )
                             )}
                           </div>
                           <span className="font-mono-code shrink-0 text-[10px] text-[var(--text-muted)]">

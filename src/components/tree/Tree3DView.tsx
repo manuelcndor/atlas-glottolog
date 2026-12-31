@@ -15,6 +15,7 @@ import {
   getMacroareaName,
   getNodeColor,
 } from '../../lib/theme';
+import { getDisplayName, getShortName } from '../../lib/names';
 import {
   buildAlmondLeafGeometry,
   buildMergedTaperedBranches,
@@ -366,6 +367,8 @@ export function Tree3DView({
   onSwitchTo2D,
 }: Tree3DViewProps) {
   const { lang, t, formatNumber } = useLang();
+  const nameOf = useCallback((node: TreeNode) => getShortName(node, lang), [lang]);
+  const rootName = nameOf(root);
 
   const [colorMode, setColorMode] = useState<ColorMode>('branch');
   const [layoutMode, setLayoutMode] = useState<RadialLayoutMode>('tree');
@@ -1701,7 +1704,7 @@ export function Tree3DView({
       btn.style.pointerEvents = 'none';
 
       const colorHex = getNodeColor(item.node, colorMode, isDark, cladeColorMap);
-      const shortName = truncateLabel(item.node.n, item.isRoot ? 26 : 22);
+      const shortName = truncateLabel(nameOf(item.node), item.isRoot ? 26 : 22);
       const countText = item.isCollapsed
         ? ` ${formatCollapsedCount(item.node, showDialects, formatNumber)}`
         : '';
@@ -1787,6 +1790,7 @@ export function Tree3DView({
     hasActiveFilter,
     filterMatchIds,
     activeLineageIds,
+    nameOf,
     t,
   ]);
 
@@ -1909,7 +1913,7 @@ export function Tree3DView({
       exportCanvasPng(
         canvas,
         `${familyRootId}-${root.n}-3d`,
-        `${familyName} — ${root.n}`,
+        `${familyName} — ${rootName}`,
         isDark,
       );
       onNotify?.(
@@ -1922,7 +1926,7 @@ export function Tree3DView({
         'info',
       );
     }
-  }, [familyRootId, familyName, root.n, isDark, t, onNotify]);
+  }, [familyRootId, familyName, rootName, isDark, t, onNotify]);
 
   const selectedTreeNode = selectedNodeId ? layout.nodeById.get(selectedNodeId)?.node ?? null : null;
   const canFocusSelectedSubtree = Boolean(
@@ -1980,7 +1984,7 @@ export function Tree3DView({
               {formatCategoryLabel(root.k, lang)}
             </span>
             <h2 className="font-serif-editorial mt-2 text-2xl font-medium text-[var(--text-primary)]">
-              {root.n}
+              {rootName}
             </h2>
             {root.en && (
               <p className="mt-0.5 text-sm text-[var(--text-secondary)] italic">
@@ -2076,7 +2080,7 @@ export function Tree3DView({
           >
             <Focus className="h-3.5 w-3.5 text-[var(--accent-secondary)]" />
             <span className="max-w-[160px] truncate">
-              {t('Focus', 'Enfocar', 'Фокус:')} {selectedTreeNode.n}
+              {t('Focus', 'Enfocar', 'Фокус:')} {nameOf(selectedTreeNode)}
             </span>
           </button>
         </div>
@@ -2091,7 +2095,7 @@ export function Tree3DView({
             selectedPoints={selectedGeoPoints}
             accentColor={activeAccentColor}
             isDark={isDark}
-            focusLabel={selectedNode?.n ?? root.n}
+            focusLabel={selectedNode ? nameOf(selectedNode) : rootName}
             onSelectNodeId={onSelectNodeById}
             onClose={() => setDesktopMapOpen(false)}
           />
@@ -2105,7 +2109,7 @@ export function Tree3DView({
             selectedPoints={selectedGeoPoints}
             accentColor={activeAccentColor}
             isDark={isDark}
-            focusLabel={selectedNode?.n ?? root.n}
+            focusLabel={selectedNode ? nameOf(selectedNode) : rootName}
             onSelectNodeId={(id) => {
               onSelectNodeById?.(id);
               setMobileMapOpen(false);
@@ -2128,7 +2132,7 @@ export function Tree3DView({
             />
             <div className="min-w-0 flex-1">
               <div className="font-serif-editorial truncate text-sm font-semibold text-[var(--text-primary)]">
-                {tooltip.node.n}
+                {getDisplayName(tooltip.node, lang)}
               </div>
               {tooltip.node.en && (
                 <div className="truncate text-[11px] text-[var(--text-muted)] italic">
