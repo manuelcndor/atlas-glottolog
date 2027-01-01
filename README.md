@@ -39,8 +39,11 @@ Build and verify locally:
 ```bash
 bun run typecheck
 bun run build
+bun run test
 PORT=8080 node server.js
 ```
+
+`bun run test` checks the committed dataset (speaker sums, quiz answers, search, common ancestors) and, once `dist/` exists, the production server. GitHub Actions runs all of it on every pull request (`.github/workflows/ci.yml`).
 
 ## Data Pipeline
 
@@ -67,7 +70,8 @@ All four sources are pinned to a fixed version and verified by SHA-256, so the b
 
 ```text
 ├── index.html                  # App shell & theme initialization (Obsidian Dark default)
-├── server.js                   # Express production server (serves dist/ + /api/health)
+├── server.js                   # Express production server (precompressed dist/, security headers, /api/health)
+├── tests/                      # bun test: dataset, text helpers and server
 ├── scripts/
 │   └── build-glottolog-data.mjs # Glottolog 5.4 + LinguaMeta -> public/data/*.json pipeline
 ├── public/data/                # Prebuilt overview.json, isolates.json, search-index.json, globe.json, trees/*.json
@@ -97,7 +101,7 @@ All four sources are pinned to a fixed version and verified by SHA-256, so the b
 
 This app is deployed on Google Cloud Run using the managed Node.js 22 runtime (no `Dockerfile` or `project.toml`):
 
-- **Project:** `voltaic-harmony-f3zd3`
+- **Project:** set it once per terminal as `GCP_PROJECT_ID` (`gcloud projects list` shows yours)
 - **Region:** `us-west2`
 - **Service:** `atlas-filogenetico`
 - **Custom Domain:** `https://atlas-glottolog.cloud.run`
@@ -113,13 +117,18 @@ rm -rf node_modules && bun install --production --frozen-lockfile && node --chec
 Then deploy:
 
 ```bash
+export GCP_PROJECT_ID="your-project-id"
 CLOUDSDK_CORE_INTERACTIVE_UX_STYLE=OFF gcloud alpha run deploy atlas-filogenetico \
-  --project="voltaic-harmony-f3zd3" \
-  --billing-project="voltaic-harmony-f3zd3" \
+  --project="$GCP_PROJECT_ID" \
+  --billing-project="$GCP_PROJECT_ID" \
   --source . --no-build --base-image=nodejs22 --run-upload \
   --region="us-west2" --allow-unauthenticated \
   --max=1 --no-cpu-boost --labels=managed-by=antigravity --quiet
 ```
+
+## License
+
+The code is under the [MIT License](LICENSE). The dataset in `public/data/` is not: it keeps the terms of its sources, listed in [NOTICE.md](NOTICE.md).
 
 ## Data Sources & Citations
 

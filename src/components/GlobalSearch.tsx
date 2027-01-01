@@ -22,6 +22,7 @@ import {
   searchLanguoids,
   type SearchResult,
 } from '../lib/treeUtils';
+import { useModalFocus } from '../lib/useModalFocus';
 import type { SearchIndexFile } from '../types/glottolog';
 
 interface GlobalSearchProps {
@@ -138,6 +139,8 @@ export function GlobalSearch({
 
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useModalFocus(dialogRef, isOpen);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -314,6 +317,8 @@ export function GlobalSearch({
       }}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={
@@ -329,7 +334,7 @@ export function GlobalSearch({
                 'Глобальный поиск языков, семей, кодов ISO и Glottocode',
               )
         }
-        className="flex max-h-[80vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-[var(--border-color)] bg-[var(--bg-panel)] shadow-2xl"
+        className="flex max-h-[80vh] w-full max-w-2xl flex-col overflow-hidden outline-none rounded-xl border border-[var(--border-color)] bg-[var(--bg-panel)] shadow-2xl"
       >
         {/* Search input */}
         <div className="flex items-center gap-3 border-b border-[var(--border-color)] px-4 py-3">

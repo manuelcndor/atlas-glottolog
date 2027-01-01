@@ -28,8 +28,11 @@ const inFlight: {
   trees: new Map(),
 };
 
+/** Filled in by vite.config.ts with a hash of public/data */
+declare const __DATA_VERSION__: string;
+
 async function fetchJson<T>(url: string, label: string): Promise<T> {
-  const response = await fetch(url, {
+  const response = await fetch(`${url}?v=${__DATA_VERSION__}`, {
     headers: { Accept: 'application/json' },
   });
   if (!response.ok) {

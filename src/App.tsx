@@ -18,7 +18,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { GlobalSearch } from './components/GlobalSearch';
 import { HeaderBar } from './components/HeaderBar';
 import { LineageTourCard } from './components/LineageTourCard';
-import { InspectorPanel } from './components/InspectorPanel';
+import { InspectorPanel, OPEN_DETAILS_ID } from './components/InspectorPanel';
 import { LineageBreadcrumbs } from './components/LineageBreadcrumbs';
 import { PanoramaView, type PanoramaJourney } from './components/PanoramaView';
 import { CladogramView } from './components/tree/CladogramView';
@@ -1756,6 +1756,7 @@ export function App() {
                     </button>
                   )}
                   <button
+                    id={OPEN_DETAILS_ID}
                     type="button"
                     onClick={() => setInspectorOpen(true)}
                     className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-0.5 rounded-full bg-[var(--text-primary)] px-2.5 text-[11px] font-medium text-[var(--bg-canvas)]"
