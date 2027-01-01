@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   BookOpen,
   Calendar,
@@ -36,6 +36,7 @@ import {
 import { getDisplayName } from '../lib/names';
 import { formatSpeakersInWords, summarizeNode } from '../lib/nodeSummary';
 import { collectGeoPoints } from '../lib/treeUtils';
+import { isTopModal, useModalFocus } from '../lib/useModalFocus';
 import type { AesLevel, MedLevel, RootKind, TreeNode } from '../types/glottolog';
 import { WorldMiniMap } from './WorldMiniMap';
 
@@ -91,6 +92,17 @@ function formatPeriod(fy: number | undefined, ly: number | undefined, lang: UiLa
   return lang === 'en' ? `until ${formatYear(ly!, lang)}` : `hasta ${formatYear(ly!, lang)}`;
 }
 
+/** Button that reopens the panel on small screens */
+export const OPEN_DETAILS_ID = 'open-details';
+
+// Below this width the panel slides over the tree and behaves as a modal
+const drawerQuery = window.matchMedia('(max-width: 1023.98px)');
+
+function subscribeToDrawer(onChange: () => void) {
+  drawerQuery.addEventListener('change', onChange);
+  return () => drawerQuery.removeEventListener('change', onChange);
+}
+
 export function InspectorPanel({
   isOpen,
   node,
@@ -114,6 +126,9 @@ export function InspectorPanel({
   const [copiedKey, setCopiedKey] = useState<'glotto' | 'iso' | null>(null);
   const [showAllCountries, setShowAllCountries] = useState(false);
   const [showAllOfficial, setShowAllOfficial] = useState(false);
+  const panelRef = useRef<HTMLElement>(null);
+  const isDrawer = useSyncExternalStore(subscribeToDrawer, () => drawerQuery.matches);
+  useModalFocus(panelRef, isOpen && isDrawer, OPEN_DETAILS_ID);
 
   useEffect(() => {
     setShowAllCountries(false);
@@ -124,7 +139,7 @@ export function InspectorPanel({
   useEffect(() => {
     if (!isOpen) return;
     function handleKey(event: KeyboardEvent) {
-      if (event.key === 'Escape' && window.innerWidth < 1024) {
+      if (event.key === 'Escape' && !event.defaultPrevented && isTopModal(panelRef.current)) {
         onClose();
       }
     }
@@ -200,12 +215,16 @@ export function InspectorPanel({
       />
 
       <aside
+        ref={panelRef}
+        tabIndex={-1}
+        role={isDrawer ? 'dialog' : undefined}
+        aria-modal={isDrawer || undefined}
         aria-label={t(
           `Details for ${displayName}`,
           `Ficha de ${displayName}`,
           `Справка: ${displayName}`,
         )}
-        className="fixed inset-y-0 right-0 z-50 flex w-[min(340px,92vw)] shrink-0 flex-col border-l border-[var(--border-color)] bg-[var(--bg-panel)] shadow-2xl lg:static lg:z-auto lg:h-full lg:w-[340px] lg:shadow-none"
+        className="fixed inset-y-0 right-0 z-50 flex w-[min(340px,92vw)] shrink-0 flex-col outline-none border-l border-[var(--border-color)] bg-[var(--bg-panel)] shadow-2xl lg:static lg:z-auto lg:h-full lg:w-[340px] lg:shadow-none"
       >
         {/* Header */}
         <div className="flex items-start justify-between gap-2 border-b border-[var(--border-color)] px-5 pt-4 pb-3.5">

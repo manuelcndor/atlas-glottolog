@@ -2049,6 +2049,22 @@ export function PanoramaView({
                     </p>
                   </div>
                 )}
+
+                <p className="border-t border-[var(--border-color)]/70 pt-2.5 text-[11px] text-[var(--text-muted)]">
+                  {t(
+                    'Adapted data: Glottolog under CC BY 4.0; LinguaMeta, partly from Wikipedia and Wiktionary under CC BY-SA 4.0.',
+                    'Datos adaptados: Glottolog, con licencia CC BY 4.0; LinguaMeta, en parte de Wikipedia y Wiktionary, con licencia CC BY-SA 4.0.',
+                    'Данные адаптированы: Glottolog — по лицензии CC BY 4.0; LinguaMeta — отчасти из Википедии и Викисловаря, CC BY-SA 4.0.',
+                  )}{' '}
+                  <a
+                    href="https://github.com/manuelcndor/atlas-glottolog/blob/main/NOTICE.md"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline underline-offset-2 hover:text-[var(--text-primary)]"
+                  >
+                    {t('Sources and licences', 'Fuentes y licencias', 'Источники и лицензии')}
+                  </a>
+                </p>
               </div>
             </details>
 
