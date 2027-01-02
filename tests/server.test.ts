@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { get, type IncomingMessage } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { brotliDecompressSync, gunzipSync } from 'node:zlib';
+import { PAGE_META } from '../src/lib/pageMeta';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const port = 20000 + Math.floor(Math.random() * 20000);
@@ -82,11 +83,30 @@ if (!existsSync(`${root}dist/index.html`)) {
         expect(page.headers['content-type']?.toLowerCase()).toBe('text/html; charset=utf-8');
         expect(brotliDecompressSync(page.body).toString()).toContain('<div id="root">');
       }
-      for (const path of ['/data/nope.json', '/api/nope', '/assets/nope.js', '/robots.txt']) {
+      for (const path of ['/data/nope.json', '/api/nope', '/assets/nope.js', '/nope.txt']) {
         expect((await request(path)).status).toBe(404);
       }
       for (const path of ['/../package.json', '/%2e%2e/package.json', '/data/../../server.js', '/%']) {
         expect((await request(path)).status).toBeGreaterThanOrEqual(400);
+      }
+    });
+
+    test('gives shared links the title, text and picture of their language', async () => {
+      const pages = [
+        ['/?lang=es', {}, 'es'],
+        ['/', { 'accept-language': 'es-PE,es;q=0.9,en;q=0.8' }, 'es'],
+        ['/?lang=ru', { 'accept-language': 'es' }, 'ru'],
+        ['/', { 'accept-language': 'de' }, 'en'],
+        ['/?lang=../x', {}, 'en'],
+      ] as const;
+      for (const [path, headers, lang] of pages) {
+        const page = await request(path, headers);
+        const html = page.body.toString();
+        expect(html).toContain(`<html lang="${lang}">`);
+        expect(html).toContain(`<title>${PAGE_META[lang].title}</title>`);
+        expect(html).toContain(`/og/${lang}.jpg`);
+        expect(page.headers.vary).toContain('Accept-Language');
+        expect((await request(`/og/${lang}.jpg`)).headers['content-type']).toBe('image/jpeg');
       }
     });
 

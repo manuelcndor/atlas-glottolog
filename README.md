@@ -15,14 +15,18 @@ Interactive 3D and 2D phylogenetic language tree atlas built from **Glottolog 5.
   - **Radial Wheel (`RadialTreeView`):** 360° circular layout for large families.
 - **Narrated lineage tour (`LineageTourCard`):** “Recorrer” grows a language's lineage and pauses at the splits that matter to tell what separated there (`lineageStory.ts`); it can be paused, stepped and replayed in the four tree lenses.
 - **Plain-language details panel (`InspectorPanel`):** opens with a short summary built from the dataset (`nodeSummary.ts`) and uses Spanish or Russian names when a reliable one is known (`names.ts`).
-- **Language globe (`landing/LanguageGlobe`):** one light per located language, plus a five-step story that switches them off by AES vitality. Loaded only when the reader gets close; without WebGL the map takes its place.
+- **Language globe (`landing/LanguageGlobe`):** one light per located language. Tapping one sends threads of light to its relatives (`globeKin.ts`, `globeThreads.ts`), and three lenses change what the globe tells: **Lights** (a five-step story that switches languages off by AES vitality), **Words** (how “two”, “water” or “night” sound in thousands of languages) and **Countries** (languages, families and risk per country). Loaded only when the reader gets close; without WebGL the map takes its place.
+- **Forest of languages (`forest/ForestView`):** the families and isolates with a known place (419) as trees of one 3D forest, each near its home, with one leaf per language and the extinct ones fallen on the ground. Drawn in four draw calls.
+- **Share cards (`landing/ShareCardDialog`):** a 1080×1350 picture of a language with its branch and relatives, drawn in the browser (`shareCard.ts`).
+- **Shareable links:** `?kin=<glottocode>` opens the globe with the threads of a language, `?country=PE` a country, `?word=water` a word and `?view=forest` the forest. Each language has its own preview image and text for WhatsApp and the like.
+- **Language of the day (`landing/LanguageOfTheDay`).**
 - **Editorial Panorama (`PanoramaView`):**
   - Interactive botanical world-tree hero with Matter.js rigid-body script seals (`FloatingScriptTiles`).
   - Global Origins Map + Size Treemap switchable between **By languages** and **By speakers** (`L1+L2`).
   - The six largest families at a glance; the full list (`landing/FamilyIndex`) opens in its own window, searchable by English/Spanish/Russian names, native endonyms, ISO 639-3, Glottocode, and region.
 - **Start with your language (`landing/StartWithYourLanguage`):** suggests languages from the browser's own language list and time zone (never sent anywhere; see `startLanguages.ts`), tells their story and replays their lineage in 3D.
 - **Inspector & Global Search:** Detailed specimen panel with copyable Glottocode / ISO 639-3, L1+L2 speaker counts (with family coverage notes), AES vitality (1–6), Glottolog MED documentation depth (1–5), embedded world mini-map, writing systems, official status, full ancestral lineage, and direct links to Glottolog.org and Wikidata.
-- **Localization & Theme:** English (default), Spanish, and Russian (`PolyglotVernier`); uniform Obsidian Dark default with full-site Warm Archival Parchment toggle (`CelestialEclipseDial`).
+- **Localization & Theme:** English, Spanish and Russian (`PolyglotVernier`), starting with the browser's language; uniform Obsidian Dark default with full-site Warm Archival Parchment toggle (`CelestialEclipseDial`).
 - **Are they related? (`landing/KinshipQuiz`):** six-pair guessing game on the landing page; each answer draws the shared trunk or the separate roots and explains why (`kinshipQuiz.ts`).
 
 ## Quick Start
@@ -47,7 +51,7 @@ PORT=8080 node server.js
 
 ## Data Pipeline
 
-Prebuilt JSON datasets are already committed in `public/data/` (~6.2 MB) so local builds and AI agents can work immediately without downloading external archives.
+Prebuilt JSON datasets are already committed in `public/data/` (~6.5 MB) so local builds and AI agents can work immediately without downloading external archives.
 
 To rebuild `public/data/` from raw Glottolog 5.4 and LinguaMeta sources:
 
@@ -60,7 +64,13 @@ bun run data:build
 - `languages.csv` & `values.csv` (Glottolog 5.4 CLDF)
 - `linguameta.tsv` (Google Research `url-nlp`)
 
-All four sources are pinned to a fixed version and verified by SHA-256, so the build is reproducible. To upgrade one, change its URL and checksum in `SOURCES` and delete the cached file.
+The words on the globe come from a second script, which reads the ASJP word lists:
+
+```bash
+bun run data:words
+```
+
+All sources are pinned to a fixed version and verified by SHA-256, so the build is reproducible. To upgrade one, change its URL and checksum in `SOURCES` and delete the cached file.
 
 > **Speaker aggregation note:** Direct L1+L2 speaker counts are attached only to language/dialect nodes and summed strictly bottom-up for families. Multilingual speakers may legitimately appear in more than one language's L1+L2 estimate.
 >
@@ -73,13 +83,15 @@ All four sources are pinned to a fixed version and verified by SHA-256, so the b
 ├── server.js                   # Express production server (precompressed dist/, security headers, /api/health)
 ├── tests/                      # bun test: dataset, text helpers and server
 ├── scripts/
-│   └── build-glottolog-data.mjs # Glottolog 5.4 + LinguaMeta -> public/data/*.json pipeline
-├── public/data/                # Prebuilt overview.json, isolates.json, search-index.json, globe.json, trees/*.json
+│   ├── build-glottolog-data.mjs # Glottolog 5.4 + LinguaMeta -> public/data/*.json pipeline
+│   └── build-words-data.mjs    # ASJP v21 -> public/data/words.json
+├── public/og/                  # Preview image of shared links, one per language
+├── public/data/                # Prebuilt overview.json, isolates.json, search-index.json, globe.json, words.json, trees/*.json
 └── src/
     ├── App.tsx                 # Top-level view state, URL sync, theme & comparison state
     ├── types/glottolog.ts      # Core data interfaces (TreeNode, RootSummary, DatasetMeta, MedLevel)
     ├── lib/
-    │   ├── i18n.tsx            # EN (default) / ES / RU localization & pluralization
+    │   ├── i18n.tsx            # EN / ES / RU localization & pluralization
     │   ├── theme.ts            # Palettes, AES/MED metadata, compact speaker/script/official formatters
     │   ├── treeUtils.ts        # Tree traversal, MRCA comparison, search index scoring
     │   ├── tree3dLayout.ts     # 3D canopy coordinates & layout
@@ -93,7 +105,8 @@ All four sources are pinned to a fixed version and verified by SHA-256, so the b
         ├── HeaderBar.tsx       # Navigation + bespoke controls
         ├── controls/           # PolyglotVernier, CelestialEclipseDial, AstrolabeWanderButton
         ├── icons/              # Custom SVG cartographic glyphs & script seals
-        ├── landing/            # FloatingScriptTiles, FamilyIndex, KinshipQuiz, LanguageGlobe, StartWithYourLanguage
+        ├── landing/            # HeroTree, LanguageGlobe and its panels, FamilyIndex, KinshipQuiz, StartWithYourLanguage…
+        ├── forest/             # ForestView and its Three.js scene
         └── tree/               # Tree3DView, OrganicTreeView, CladogramView, RadialTreeView, TreeToolbar
 ```
 
@@ -135,3 +148,4 @@ The code is under the [MIT License](LICENSE). The dataset in `public/data/` is n
 - **Glottolog 5.4:** Hammarström, Harald & Forkel, Robert & Haspelmath, Martin & Bank, Sebastian. 2026. *Glottolog 5.4.* Leipzig: Max Planck Institute for Evolutionary Anthropology.
 - **Coastlines on the globe:** Natural Earth 1:110m, public domain (`src/lib/landOutline.ts`).
 - **LinguaMeta:** Ritchie, Sandy & van Esch, Daan & Okonkwo, Uche & Vashishth, Shikhar & Drummond, Emily. 2024. *LinguaMeta: Unified Metadata for Thousands of Languages.* LREC-COLING 2024. Google Research.
+- **ASJP Database (version 21):** Wichmann, Søren, Cecil H. Brown, and Eric W. Holman (eds.). 2025. CC BY 4.0. Words on the globe (`public/data/words.json`).

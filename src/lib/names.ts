@@ -1,4 +1,5 @@
 import type { RootSummary, TreeNode } from '../types/glottolog';
+import { translateBranchName, translatePlaceLanguage } from './branchNames';
 import type { UiLang } from './i18n';
 import { RUSSIAN_ALIASES } from './russianAliases';
 
@@ -52,7 +53,14 @@ function findLocalizedName(node: NamedNode, lang: UiLang): string | null {
     const alias = RUSSIAN_ALIASES[node.id]?.split(',')[0]?.trim();
     if (alias) return alias;
   }
-  if (node.l !== 'l' || !node.iso) return null;
+  if (node.l === 'f') return lang === 'en' ? null : translateBranchName(node.n, lang);
+  if (node.l !== 'l') return null;
+  const browserName = findBrowserName(node, lang);
+  return browserName ?? (lang === 'es' ? translatePlaceLanguage(node.n) : null);
+}
+
+function findBrowserName(node: NamedNode, lang: UiLang): string | null {
+  if (!node.iso) return null;
   // The browser folds some ISO codes into a broader or different language (cmn -> Chinese,
   // prp -> Gujarati), so its name is only trusted when its English name is Glottolog's own.
   const english = lookupLanguageName(node.iso, 'en');

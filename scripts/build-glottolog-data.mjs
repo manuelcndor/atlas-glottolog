@@ -1480,6 +1480,7 @@ async function main() {
       node.sp ?? 0,
       node.iso ?? '',
       spanishDisplayName(node) ?? '',
+      node.countries.join(' '),
     ]);
   }
   globeItems.sort((a, b) => a[0].localeCompare(b[0], 'en'));

@@ -13,8 +13,10 @@ import {
   Eye,
   EyeOff,
   Map as MapIcon,
+  Trees,
 } from 'lucide-react';
 import { fitLines } from '../lib/fitLines';
+import { LANDING_LINK } from '../lib/deepLink';
 import { pluralRu, useLang, type UiLang } from '../lib/i18n';
 import { getDisplayName, rootAsNode } from '../lib/names';
 import { formatSpeakersInWords } from '../lib/nodeSummary';
@@ -39,12 +41,15 @@ import {
   RadialAstrolabeIcon,
   TreemapMosaicIcon,
 } from './icons/AtlasIcons';
+import { HERO_CANOPIES, HERO_ISOLATES, HeroTree } from './landing/HeroTree';
 import { FloatingScriptTiles } from './landing/FloatingScriptTiles';
 import { FamilyIndex } from './landing/FamilyIndex';
 import { KinshipQuiz } from './landing/KinshipQuiz';
+import { LanguageOfTheDay } from './landing/LanguageOfTheDay';
 import { StartWithYourLanguage } from './landing/StartWithYourLanguage';
 import { WORLD_LAND_PATHS, projectWorldPoint } from './WorldMiniMap';
 
+const ForestView = lazy(() => import('./forest/ForestView'));
 const LanguageGlobe = lazy(() => import('./landing/LanguageGlobe'));
 
 export interface PanoramaJourney {
@@ -67,151 +72,11 @@ interface PanoramaViewProps {
   onStartJourney: (journey: PanoramaJourney) => void;
 }
 
+const WORDS_CITATION =
+  'Wichmann, Søren, Cecil H. Brown, and Eric W. Holman (eds.). 2025. The ASJP Database (version 21).';
+
 type OriginsView = 'globe' | 'map' | 'treemap';
 type TreemapMetric = 'languages' | 'speakers';
-
-interface HeroCanopySpec {
-  id: string;
-  label: Record<UiLang, string>;
-  cx: number;
-  cy: number;
-  rx: number;
-  ry: number;
-  color: string;
-  branchPath: string;
-}
-
-// 8 generously spaced global language families floating above the braided trunk (viewBox 0 0 540 440)
-const HERO_CANOPIES: HeroCanopySpec[] = [
-  {
-    id: 'atla1278',
-    label: { en: 'Atlantic-Congo', es: 'Atlántico-Congo', ru: 'Атлант.-конго' },
-    cx: 270,
-    cy: 66,
-    rx: 58,
-    ry: 34,
-    color: '#e59f57',
-    branchPath: 'M270,322 C268,236 270,152 270,96',
-  },
-  {
-    id: 'indo1319',
-    label: { en: 'Indo-European', es: 'Indoeuropea', ru: 'Индоевропейские' },
-    cx: 146,
-    cy: 126,
-    rx: 60,
-    ry: 34,
-    color: '#ec7c60',
-    branchPath: 'M266,326 C242,248 192,188 152,154',
-  },
-  {
-    id: 'aust1307',
-    label: { en: 'Austronesian', es: 'Austronesia', ru: 'Австронезийские' },
-    cx: 394,
-    cy: 126,
-    rx: 60,
-    ry: 34,
-    color: '#52c7cf',
-    branchPath: 'M274,326 C298,248 348,188 388,154',
-  },
-  {
-    id: 'afro1255',
-    label: { en: 'Afro-Asiatic', es: 'Afroasiática', ru: 'Афразийские' },
-    cx: 84,
-    cy: 214,
-    rx: 52,
-    ry: 29,
-    color: '#d8aa54',
-    branchPath: 'M262,334 C202,298 134,264 94,236',
-  },
-  {
-    id: 'sino1245',
-    label: { en: 'Sino-Tibetan', es: 'Sino-tibetana', ru: 'Сино-тибетские' },
-    cx: 456,
-    cy: 214,
-    rx: 56,
-    ry: 29,
-    color: '#6eb4f7',
-    branchPath: 'M278,334 C338,298 406,264 446,236',
-  },
-  {
-    id: 'quec1387',
-    label: { en: 'Quechuan', es: 'Quechua', ru: 'Кечуанские' },
-    cx: 270,
-    cy: 212,
-    rx: 48,
-    ry: 26,
-    color: '#53c995',
-    branchPath: 'M270,320 C272,286 270,256 270,236',
-  },
-  {
-    id: 'otom1299',
-    label: { en: 'Otomanguean', es: 'Otomangue', ru: 'Ото-мангские' },
-    cx: 164,
-    cy: 288,
-    rx: 52,
-    ry: 27,
-    color: '#b59ad6',
-    branchPath: 'M262,346 C228,334 198,320 174,308',
-  },
-  {
-    id: 'pama1250',
-    label: { en: 'Pama-Nyungan', es: 'Pama-ñungana', ru: 'Пама-ньюнга' },
-    cx: 376,
-    cy: 288,
-    rx: 52,
-    ry: 27,
-    color: '#c8b665',
-    branchPath: 'M278,346 C312,334 342,320 366,308',
-  },
-];
-
-interface HeroIsolateSpec {
-  id: string;
-  label: Record<UiLang, string>;
-  cx: number;
-  cy: number;
-  color: string;
-  stemPath: string;
-  labelAlign: 'start' | 'end' | 'middle';
-  labelDx: number;
-  labelDy: number;
-}
-
-const HERO_ISOLATES: HeroIsolateSpec[] = [
-  {
-    id: 'basq1248',
-    label: { en: 'Basque', es: 'Euskera', ru: 'Баскский' },
-    cx: 108,
-    cy: 368,
-    color: '#d98a6c',
-    stemPath: 'M246,380 C196,382 146,378 112,368',
-    labelAlign: 'middle',
-    labelDx: 0,
-    labelDy: 23,
-  },
-  {
-    id: 'pira1253',
-    label: { en: 'Pirahã', es: 'Pirahã', ru: 'Пирахан' },
-    cx: 204,
-    cy: 406,
-    color: '#6ec49e',
-    stemPath: 'M256,386 C236,396 218,402 206,406',
-    labelAlign: 'middle',
-    labelDx: 0,
-    labelDy: 20,
-  },
-  {
-    id: 'sume1241',
-    label: { en: 'Sumerian', es: 'Sumerio', ru: 'Шумерский' },
-    cx: 432,
-    cy: 368,
-    color: '#e8b85c',
-    stemPath: 'M294,380 C344,382 394,378 428,368',
-    labelAlign: 'middle',
-    labelDx: 0,
-    labelDy: 23,
-  },
-];
 
 const FLAGSHIP_BY_MACROAREA: Record<string, string> = {
   all: 'indo1319',
@@ -365,7 +230,14 @@ export function PanoramaView({
 
   const [originsView, setOriginsView] = useState<OriginsView>('globe');
   const [globeUnavailable, setGlobeUnavailable] = useState(false);
-  const [originsNear, setOriginsNear] = useState(false);
+  const [originsNear, setOriginsNear] = useState(LANDING_LINK.toGlobe);
+  const [forestOpen, setForestOpen] = useState(LANDING_LINK.forest);
+  // A new object each time, so asking twice for the same language works
+  const [kinRequest, setKinRequest] = useState<{ id: string } | null>(() => {
+    const id = LANDING_LINK.kin;
+    LANDING_LINK.kin = null;
+    return id ? { id } : null;
+  });
   const [treemapMetric, setTreemapMetric] = useState<TreemapMetric>('languages');
   const [showMapIsolates, setShowMapIsolates] = useState(true);
   const [hoveredMapRoot, setHoveredMapRoot] = useState<{
@@ -393,6 +265,7 @@ export function PanoramaView({
   const heroSectionRef = useRef<HTMLElement>(null);
   const landingHeadingRef = useRef<HTMLHeadingElement>(null);
   const originsAtlasRef = useRef<HTMLElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
 
   // The globe brings WebGL and its own data: load them only when the reader gets close
   useEffect(() => {
@@ -407,6 +280,36 @@ export function PanoramaView({
     observer.observe(section);
     return () => observer.disconnect();
   }, [originsNear]);
+
+  // A shared link about a language, a word or a country goes straight to the globe
+  useEffect(() => {
+    if (!LANDING_LINK.toGlobe) return;
+    LANDING_LINK.toGlobe = false;
+    stageRef.current?.scrollIntoView({ block: 'start' });
+  }, []);
+
+  // Keep the address shareable while the forest is open
+  useEffect(() => {
+    LANDING_LINK.forest = false;
+    if (!forestOpen) return;
+    const withView = (view: string | null) => {
+      const url = new URL(window.location.href);
+      if (view) url.searchParams.set('view', view);
+      else if (url.searchParams.get('view') === 'forest') url.searchParams.delete('view');
+      window.history.replaceState(window.history.state, '', url);
+    };
+    withView('forest');
+    return () => withView(null);
+  }, [forestOpen]);
+  const closeForest = useCallback(() => setForestOpen(false), []);
+
+  const showOnGlobe = (languageId: string) => {
+    setOriginsView('globe');
+    setOriginsNear(true);
+    setSelectedMacroarea('all');
+    setKinRequest({ id: languageId });
+    stageRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   const heroTitleLines: Record<UiLang, [string, string]> = {
     en: ['Every human language,', 'one living tree'],
@@ -608,7 +511,7 @@ export function PanoramaView({
   };
 
   async function handleCopyCitation() {
-    const fullCitation = [meta.citation, meta.enrichmentCitation].filter(Boolean).join('\n');
+    const fullCitation = [meta.citation, meta.enrichmentCitation, WORDS_CITATION].filter(Boolean).join('\n');
     try {
       await navigator.clipboard.writeText(fullCitation);
     } catch {
@@ -647,6 +550,15 @@ export function PanoramaView({
 
   return (
     <div ref={pageScopeRef} className="min-h-[calc(100vh-3.5rem)] bg-[var(--bg-canvas)]">
+      {forestOpen && (
+        <Suspense fallback={<div className="fixed inset-0 z-[70] bg-[#050a10]" />}>
+          <ForestView
+            roots={roots}
+            onEnter={(rootId) => onOpenFamily(rootId, 'tree3d')}
+            onClose={closeForest}
+          />
+        </Suspense>
+      )}
       {/* Full-Bleed Obsidian Gallery Hero (adapts uniformly to Warm Parchment in Light mode) */}
       <section
         ref={heroSectionRef}
@@ -705,6 +617,7 @@ export function PanoramaView({
                     onStartJourney({ familyId, nodeId, view: 'tree3d', growLineage })
                   }
                   onOpenSearch={onOpenSearch}
+                  onShowOnGlobe={globeUnavailable ? undefined : showOnGlobe}
                 />
               </div>
 
@@ -728,6 +641,15 @@ export function PanoramaView({
                   <ArrowRight className="h-4 w-4" />
                 </button>
 
+                <button
+                  type="button"
+                  onClick={() => setForestOpen(true)}
+                  className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border border-[#1c1b18]/25 px-5 text-sm font-medium text-[#1c1b18] transition-colors hover:border-[#1c1b18]/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b45309] dark:border-white/25 dark:text-[#f6f1e7] dark:hover:border-white/60 dark:focus-visible:outline-[#e8b85c]"
+                >
+                  <Trees className="h-4.5 w-4.5 text-[#2a746c] dark:text-[#53c995]" />
+                  {t('Enter the forest', 'Entrar al bosque', 'Войти в лес')}
+                </button>
+
                 <AstrolabeWanderButton onClick={onSurpriseMe} variant="hero" />
               </div>
 
@@ -746,295 +668,17 @@ export function PanoramaView({
             {/* Right — Floating Interactive Botanical World-Tree (No Card Frame) */}
             <div className="min-w-0 lg:self-start lg:pt-10">
               <div className="relative">
-                <svg
-                  viewBox="0 0 540 440"
-                  className="mx-auto block h-auto w-full max-w-[560px] select-none"
-                  role="group"
-                  aria-label={t(
-                    'Interactive tree of eight major language families and three isolates',
-                    'Árbol interactivo de ocho grandes familias y tres lenguas aisladas',
-                    'Интерактивное древо восьми крупнейших семей и трёх языков-изолятов',
-                  )}
-                  onMouseLeave={() => setHoveredHeroId(null)}
-                >
-                  <defs>
-                    <linearGradient id="gallery-trunk-grad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor={isDark ? '#9d7b5c' : '#8b684a'} />
-                      <stop offset="100%" stopColor={isDark ? '#58402e' : '#5e432e'} />
-                    </linearGradient>
-                    <radialGradient id="gallery-canopy-aura" cx="50%" cy="46%" r="50%">
-                      <stop offset="0%" stopColor={isDark ? '#e8b85c' : '#c08420'} stopOpacity={isDark ? 0.14 : 0.1} />
-                      <stop offset="55%" stopColor={isDark ? '#52c7cf' : '#2a746c'} stopOpacity={isDark ? 0.06 : 0.05} />
-                      <stop offset="100%" stopColor={isDark ? '#000000' : '#f6f1e6'} stopOpacity="0" />
-                    </radialGradient>
-                  </defs>
-
-                  {/* Soft breathing canopy aura */}
-                  <ellipse
-                    cx={270}
-                    cy={192}
-                    rx={230}
-                    ry={156}
-                    fill="url(#gallery-canopy-aura)"
-                    className="hero-canopy-glow"
-                    pointerEvents="none"
-                  />
-
-                  {/* Subtle horizon arcs (cartographic astrolabe feel) */}
-                  <g aria-hidden="true" fill="none" stroke={isDark ? '#f6f1e7' : '#3a332a'} strokeOpacity={isDark ? 0.075 : 0.1} pointerEvents="none">
-                    <path d="M52,382 A218,218 0 0,1 488,382" strokeDasharray="3 6" strokeWidth={0.9} />
-                    <path d="M116,382 A154,154 0 0,1 424,382" strokeDasharray="2 7" strokeWidth={0.8} />
-                    <path d="M36,386 Q270,372 504,386" strokeOpacity={isDark ? 0.14 : 0.18} strokeWidth={1} />
-                  </g>
-
-                  {/* Isolate stems & braided roots */}
-                  <g aria-hidden="true" pointerEvents="none">
-                    {/* Root tendrils */}
-                    <path
-                      d="M254,378 C222,390 176,396 132,396 M286,378 C318,390 364,396 408,396 M262,380 C248,398 228,412 204,420 M278,380 C292,398 312,412 338,420 M270,382 C268,402 266,416 262,428"
-                      stroke="#7a5b42"
-                      strokeWidth={2.2}
-                      strokeLinecap="round"
-                      fill="none"
-                      opacity={isDark ? 0.45 : 0.55}
-                    />
-                    {/* Isolate connecting roots */}
-                    {HERO_ISOLATES.map((iso) => {
-                      const isActive = activeHeroId === iso.id;
-                      const isDimmed = hoveredHeroId !== null && !isActive;
-                      return (
-                        <g
-                          key={`iso-stem-${iso.id}`}
-                          className={isDimmed ? 'hero-branch-dim' : 'hero-branch-active'}
-                        >
-                          <path
-                            d={iso.stemPath}
-                            fill="none"
-                            stroke={iso.color}
-                            strokeWidth={isActive ? 2.4 : 1.5}
-                            strokeDasharray="3 5"
-                            strokeLinecap="round"
-                            opacity={isActive ? 0.9 : 0.55}
-                          />
-                        </g>
-                      );
-                    })}
-                  </g>
-
-                  {/* Main braided trunk */}
-                  <g aria-hidden="true" pointerEvents="none">
-                    <path
-                      d="M254,384 C258,360 262,340 264,316 L276,316 C278,340 282,360 286,384 Z"
-                      fill="url(#gallery-trunk-grad)"
-                    />
-                    <path
-                      d="M266,378 C268,354 269,336 270,318"
-                      stroke="#f6f1e7"
-                      strokeOpacity={isDark ? 0.14 : 0.28}
-                      strokeWidth={1.6}
-                      strokeLinecap="round"
-                      fill="none"
-                    />
-                  </g>
-
-                  {/* Canopy branches */}
-                  <g aria-hidden="true" pointerEvents="none">
-                    {HERO_CANOPIES.map((c) => {
-                      const isActive = activeHeroId === c.id;
-                      const isDimmed = hoveredHeroId !== null && !isActive;
-                      return (
-                        <g
-                          key={`branch-${c.id}`}
-                          className={isDimmed ? 'hero-branch-dim' : 'hero-branch-active'}
-                        >
-                          <path
-                            d={c.branchPath}
-                            stroke={c.color}
-                            strokeWidth={isActive ? 6.5 : 4.2}
-                            strokeLinecap="round"
-                            fill="none"
-                            opacity={isActive ? 0.95 : 0.7}
-                          />
-                          {isActive && (
-                            <path
-                              d={c.branchPath}
-                              stroke={isDark ? '#fff7eb' : '#1c1b18'}
-                              strokeWidth={1.7}
-                              strokeLinecap="round"
-                              fill="none"
-                              opacity={isDark ? 0.85 : 0.6}
-                              className="sap-flow-line"
-                            />
-                          )}
-                        </g>
-                      );
-                    })}
-                  </g>
-
-                  {/* 8 Interactive Family Canopies */}
-                  <g>
-                    {HERO_CANOPIES.map((c) => {
-                      const root = rootsById.get(c.id);
-                      const isActive = activeHeroId === c.id;
-                      const isDimmed = hoveredHeroId !== null && !isActive;
-                      const label = c.label[lang];
-                      return (
-                        <g
-                          key={c.id}
-                          className={`cursor-pointer ${isDimmed ? 'hero-branch-dim' : 'hero-branch-active'}`}
-                          role="button"
-                          tabIndex={0}
-                          aria-label={t(
-                            `Open ${label} family tree`,
-                            `Abrir árbol de la familia ${label}`,
-                            `Открыть древо семьи ${label}`,
-                          )}
-                          onMouseEnter={() => {
-                            setHoveredHeroId(c.id);
-                            setSelectedHeroId(c.id);
-                          }}
-                          onFocus={() => {
-                            setHoveredHeroId(c.id);
-                            setSelectedHeroId(c.id);
-                          }}
-                          onClick={() => onOpenFamily(c.id, 'tree3d')}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault();
-                              onOpenFamily(c.id, 'tree3d');
-                            }
-                          }}
-                        >
-                          {/* Subtle active halo */}
-                          <ellipse
-                            cx={c.cx}
-                            cy={c.cy}
-                            rx={c.rx + (isActive ? 10 : 5)}
-                            ry={c.ry + (isActive ? 9 : 4)}
-                            fill={c.color}
-                            fillOpacity={isActive ? 0.2 : 0.09}
-                          />
-                          {/* Layered botanical petals */}
-                          <ellipse
-                            cx={c.cx - c.rx * 0.36}
-                            cy={c.cy + c.ry * 0.14}
-                            rx={c.rx * 0.62}
-                            ry={c.ry * 0.72}
-                            fill={c.color}
-                            fillOpacity={0.34}
-                          />
-                          <ellipse
-                            cx={c.cx + c.rx * 0.36}
-                            cy={c.cy + c.ry * 0.14}
-                            rx={c.rx * 0.62}
-                            ry={c.ry * 0.72}
-                            fill={c.color}
-                            fillOpacity={0.34}
-                          />
-                          {/* Main canopy plate */}
-                          <ellipse
-                            cx={c.cx}
-                            cy={c.cy}
-                            rx={c.rx}
-                            ry={c.ry}
-                            fill={c.color}
-                            fillOpacity={isActive ? 0.96 : 0.88}
-                            stroke={isActive ? (isDark ? '#fff9ee' : '#1c1b18') : (isDark ? '#12191d' : '#f6f1e6')}
-                            strokeWidth={isActive ? 2.1 : 1.3}
-                          />
-                          <text
-                            x={c.cx}
-                            y={c.cy - 3}
-                            textAnchor="middle"
-                            fontSize={label.length >= 14 ? 8.8 : 9.4}
-                            fontWeight={700}
-                            fill="#0e1418"
-                            pointerEvents="none"
-                          >
-                            {label}
-                          </text>
-                          {root && (
-                            <text
-                              x={c.cx}
-                              y={c.cy + 10.5}
-                              textAnchor="middle"
-                              fontSize={8.5}
-                              fontWeight={600}
-                              className="font-mono-code"
-                              fill="#0e1418"
-                              fillOpacity={0.78}
-                              pointerEvents="none"
-                            >
-                              {formatNumber(root.languageCount)}
-                            </text>
-                          )}
-                        </g>
-                      );
-                    })}
-                  </g>
-
-                  {/* 3 Interactive Isolate Shoots Near Roots */}
-                  <g>
-                    {HERO_ISOLATES.map((iso) => {
-                      const isActive = activeHeroId === iso.id;
-                      const isDimmed = hoveredHeroId !== null && !isActive;
-                      const label = iso.label[lang];
-                      return (
-                        <g
-                          key={iso.id}
-                          className={`cursor-pointer ${isDimmed ? 'hero-branch-dim' : 'hero-branch-active'}`}
-                          role="button"
-                          tabIndex={0}
-                          aria-label={t(
-                            `Open isolate ${label}`,
-                            `Abrir lengua aislada ${label}`,
-                            `Открыть изолят ${label}`,
-                          )}
-                          onMouseEnter={() => {
-                            setHoveredHeroId(iso.id);
-                            setSelectedHeroId(iso.id);
-                          }}
-                          onFocus={() => {
-                            setHoveredHeroId(iso.id);
-                            setSelectedHeroId(iso.id);
-                          }}
-                          onClick={() => onOpenFamily(iso.id, 'tree3d')}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault();
-                              onOpenFamily(iso.id, 'tree3d');
-                            }
-                          }}
-                        >
-                          <circle
-                            cx={iso.cx}
-                            cy={iso.cy}
-                            r={isActive ? 14 : 9}
-                            fill={iso.color}
-                            fillOpacity={isActive ? 0.24 : 0.14}
-                          />
-                          <polygon
-                            points={`${iso.cx},${iso.cy - 6.5} ${iso.cx + 6.5},${iso.cy} ${iso.cx},${iso.cy + 6.5} ${iso.cx - 6.5},${iso.cy}`}
-                            fill={iso.color}
-                            stroke={isActive ? (isDark ? '#fff9ee' : '#1c1b18') : (isDark ? '#12191d' : '#f6f1e6')}
-                            strokeWidth={isActive ? 1.8 : 1.1}
-                          />
-                          <text
-                            x={iso.cx + iso.labelDx}
-                            y={iso.cy + iso.labelDy}
-                            textAnchor={iso.labelAlign}
-                            fontSize={9.5}
-                            fontWeight={600}
-                            fill={isDark ? (isActive ? '#f6f1e7' : '#d2ccc0') : (isActive ? '#1c1b18' : '#4a453c')}
-                            pointerEvents="none"
-                          >
-                            {label}
-                          </text>
-                        </g>
-                      );
-                    })}
-                  </g>
-                </svg>
+                <HeroTree
+                  rootsById={rootsById}
+                  activeId={activeHeroId}
+                  hoveredId={hoveredHeroId}
+                  isDark={isDark}
+                  onHover={(id) => {
+                    setHoveredHeroId(id);
+                    if (id) setSelectedHeroId(id);
+                  }}
+                  onOpen={(id) => onOpenFamily(id, 'tree3d')}
+                />
 
                 {/* Live Specimen Readout Bar */}
                 {activeHeroRoot && (
@@ -1290,11 +934,13 @@ export function PanoramaView({
           </div>
 
           {/* Globe / Map / Treemap Stage */}
+          <div ref={stageRef} className="scroll-mt-16" />
           {originsView === 'globe' ? (
             <Suspense fallback={globePlaceholder}>
               {originsNear ? (
                 <LanguageGlobe
                   selectedMacroarea={selectedMacroarea}
+                  kinRequest={kinRequest}
                   onOpenLanguage={(familyId, nodeId) =>
                     onStartJourney({ familyId, nodeId, view: 'tree3d' })
                   }
@@ -1700,7 +1346,14 @@ export function PanoramaView({
             {t('Stories hidden in the tree', 'Historias que esconde el árbol', 'Истории, скрытые в древе')}
           </h2>
 
-          <div className="mt-8 grid grid-cols-1 items-center gap-8 lg:grid-cols-2 lg:gap-14">
+          <LanguageOfTheDay
+            onOpen={(familyId, nodeId) =>
+              onStartJourney({ familyId, nodeId, view: 'tree3d', growLineage: true })
+            }
+            onShowOnGlobe={globeUnavailable ? undefined : showOnGlobe}
+          />
+
+          <div className="mt-12 grid grid-cols-1 items-center gap-8 lg:grid-cols-2 lg:gap-14">
             <button
               type="button"
               onClick={() => onStartJourney(FEATURED_STORY)}
@@ -1989,9 +1642,9 @@ export function PanoramaView({
             <details className="group max-w-3xl">
               <summary className="flex min-h-8 cursor-pointer list-none items-center gap-1.5 text-sm text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent-secondary)] [&::-webkit-details-marker]:hidden">
                 {t(
-                  `Data: Glottolog ${meta.version} and LinguaMeta. How to cite them`,
-                  `Datos: Glottolog ${meta.version} y LinguaMeta. Cómo citarlos`,
-                  `Данные: Glottolog ${meta.version} и LinguaMeta. Как цитировать`,
+                  `Data: Glottolog ${meta.version}, LinguaMeta and ASJP. How to cite them`,
+                  `Datos: Glottolog ${meta.version}, LinguaMeta y ASJP. Cómo citarlos`,
+                  `Данные: Glottolog ${meta.version}, LinguaMeta и ASJP. Как цитировать`,
                 )}
                 <ChevronDown
                   className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180"
@@ -2050,11 +1703,27 @@ export function PanoramaView({
                   </div>
                 )}
 
+                <div className="border-t border-[var(--border-color)]/70 pt-2.5">
+                  <p className="font-serif-editorial text-sm font-medium text-[var(--text-primary)]">
+                    ASJP 21
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
+                    {WORDS_CITATION}
+                  </p>
+                  <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+                    {t(
+                      'The words on the globe, respelled with ordinary letters.',
+                      'Las palabras del globo, reescritas con letras comunes.',
+                      'Слова на глобусе, записанные обычными буквами.',
+                    )}
+                  </p>
+                </div>
+
                 <p className="border-t border-[var(--border-color)]/70 pt-2.5 text-[11px] text-[var(--text-muted)]">
                   {t(
-                    'Adapted data: Glottolog under CC BY 4.0; LinguaMeta, partly from Wikipedia and Wiktionary under CC BY-SA 4.0.',
-                    'Datos adaptados: Glottolog, con licencia CC BY 4.0; LinguaMeta, en parte de Wikipedia y Wiktionary, con licencia CC BY-SA 4.0.',
-                    'Данные адаптированы: Glottolog — по лицензии CC BY 4.0; LinguaMeta — отчасти из Википедии и Викисловаря, CC BY-SA 4.0.',
+                    'Adapted data: Glottolog and ASJP (respelled words) under CC BY 4.0; LinguaMeta, partly from Wikipedia and Wiktionary under CC BY-SA 4.0.',
+                    'Datos adaptados: Glottolog y ASJP (palabras reescritas), con licencia CC BY 4.0; LinguaMeta, en parte de Wikipedia y Wiktionary, con licencia CC BY-SA 4.0.',
+                    'Данные адаптированы: Glottolog и ASJP (запись слов изменена) — по лицензии CC BY 4.0; LinguaMeta — отчасти из Википедии и Викисловаря, CC BY-SA 4.0.',
                   )}{' '}
                   <a
                     href="https://github.com/manuelcndor/atlas-glottolog/blob/main/NOTICE.md"
