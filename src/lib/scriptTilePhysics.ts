@@ -16,6 +16,8 @@ interface TileBody {
   home: { x: number; y: number; angle: number };
   touching: boolean;
   slide: number;
+  /** Steps since it touched the headline; 0 until then */
+  onLetters: number;
 }
 
 interface HungTarget {
@@ -38,6 +40,12 @@ export interface ScriptTilePhysicsOptions {
   scopeEl: HTMLElement;
   onTileClick: (id: string) => void;
 }
+
+// Seals bounce on the headline for a moment and then roll aside, so the title stays readable
+const BOUNCE_STEPS = 34;
+const ROLL_STEPS = 330;
+/** Room kept for the seals on the right of the headline, however long it is */
+const PILE_WIDTH = 330;
 
 const clamp = (value: number, limit: number) => Math.max(-limit, Math.min(limit, value));
 
@@ -121,6 +129,9 @@ export function startScriptTilePhysics({
   let floorTop = 0;
   let shelf = { left: 0, right: 0, bottom: 0 };
   let heroBottom = 0;
+  /** Where the headline ends: the seals rest from here to the right */
+  let titleEnd = 0;
+  let titleTop = 0;
   let carryEnd = 0;
   let pageWidth = 0;
   let frame = 0;
@@ -236,6 +247,11 @@ export function startScriptTilePhysics({
       );
       ledges.push(ledge);
     }
+    titleTop = landingRect.top + sy;
+    titleEnd = Math.min(
+      Math.max(0, ...inkBoxes.map((box) => box.right + sx)) + 14,
+      pageWidth - PILE_WIDTH,
+    );
     if (ledges.length > 0) {
       Composite.add(engine.world, ledges);
     }
@@ -307,6 +323,7 @@ export function startScriptTilePhysics({
         home,
         touching: false,
         slide: 0,
+        onLetters: 0,
       };
     });
 
@@ -340,12 +357,17 @@ export function startScriptTilePhysics({
   Events.on(engine, 'collisionActive', ({ pairs }) => {
     for (const pair of pairs) {
       for (const tile of tiles) {
-        if (tile.body === pair.bodyA || tile.body === pair.bodyB) tile.touching = true;
+        if (tile.body !== pair.bodyA && tile.body !== pair.bodyB) continue;
+        tile.touching = true;
+        const other = tile.body === pair.bodyA ? pair.bodyB : pair.bodyA;
+        if (other.collisionFilter.category === LANDING) tile.onLetters ||= 1;
       }
     }
   });
 
-  function hover({ body, home }: TileBody) {
+  function hover(tile: TileBody) {
+    const { body, home } = tile;
+    tile.onLetters = 0;
     body.collisionFilter.mask = 0;
     body.force.y -= body.mass * engine.gravity.y * engine.gravity.scale;
     const turn = home.angle - body.angle;
@@ -369,6 +391,17 @@ export function startScriptTilePhysics({
   function fall(tile: TileBody) {
     const { body, size } = tile;
     const { x, y } = body.position;
+    const edge = x - size * 0.5;
+    if (edge < titleEnd && y > titleTop && body.speed < 1.5) tile.onLetters ||= 1;
+    if (tile.onLetters > 0) tile.onLetters += 1;
+    if (tile.onLetters > BOUNCE_STEPS && tile.onLetters < ROLL_STEPS && edge < titleEnd) {
+      body.collisionFilter.mask = GHOST;
+      Body.setVelocity(body, {
+        x: Math.min(9, 2.5 + (titleEnd - edge) * 0.03),
+        y: body.velocity.y,
+      });
+      return;
+    }
     const leftBehind = y < window.scrollY - size && y < heroBottom;
     const mask = body.collisionFilter.mask ?? 0;
     const inThings = Query.collides(body, things);
@@ -515,6 +548,7 @@ export function startScriptTilePhysics({
 
       const point = { x: event.pageX, y: event.pageY };
       tile.body.collisionFilter.mask = SOLID;
+      tile.onLetters = 0;
       grip = Constraint.create({
         pointA: point,
         bodyB: tile.body,

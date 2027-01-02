@@ -7,6 +7,7 @@ dataset in `public/data/`, which is adapted from the sources below and stays und
 | --- | --- | --- |
 | [Glottolog 5.4](https://glottolog.org/) | Classification, names, coordinates, countries, vitality (AES) and documentation (MED) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | [LinguaMeta](https://github.com/google-research/url-nlp/tree/main/linguameta) (Google Research) | Speaker estimates, native names, scripts, official status, Wikidata links and descriptions | Depends on the origin of each value, see below |
+| [ASJP Database v21](https://asjp.clld.org/) | Words for eight everyday concepts (`public/data/words.json`) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | [Natural Earth](https://www.naturalearthdata.com/) 1:110m | Land outlines on the globe (`src/lib/landOutline.ts`) | Public domain |
 
 LinguaMeta [lists the licence of each of its own sources](https://github.com/google-research/url-nlp/tree/main/linguameta#sources-and-licensing):
@@ -24,7 +25,12 @@ counts. It also adjusts some speaker figures recorded on macrolanguages (`MACRO_
 corrects a few native names, shortens long descriptions, and adds Spanish and Russian names. The
 authors of the sources do not endorse these changes.
 
+`scripts/build-words-data.mjs` picks one ASJP word list per language and respells its codes with
+ordinary letters, so that a reader without phonetic training can say them roughly. It also leaves
+out a word list entry that was found to be wrong.
+
 ## How to cite
 
 - Hammarström, Harald & Forkel, Robert & Haspelmath, Martin & Bank, Sebastian. 2026. *Glottolog 5.4.* Leipzig: Max Planck Institute for Evolutionary Anthropology.
 - Ritchie, Sandy & van Esch, Daan & Okonkwo, Uche & Vashishth, Shikhar & Drummond, Emily. 2024. *LinguaMeta: Unified Metadata for Thousands of Languages.* LREC-COLING 2024. Google Research.
+- Wichmann, Søren, Cecil H. Brown, and Eric W. Holman (eds.). 2025. *The ASJP Database (version 21).*

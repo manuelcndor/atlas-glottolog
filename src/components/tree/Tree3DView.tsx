@@ -64,11 +64,14 @@ interface LabelEntry {
   width: number;
   height: number;
   alwaysShow: boolean;
-  isNextStep: boolean;
+  /** Moves aside to keep its place on screen instead of giving way */
+  canShift: boolean;
 }
 
 const NO_LABEL_SHIFT = [0];
-const NEXT_STEP_LABEL_SHIFTS = [0, -27, 40, -54, 67];
+const LABEL_SHIFTS = [0, -27, 40, -54, 67];
+/** Languages a branch needs for its name to be worth moving aside */
+const BIG_BRANCH = 40;
 
 interface SapParticleData {
   links: Tree3DLinkLayout[];
@@ -885,7 +888,12 @@ export function Tree3DView({
         const vw = renderer.domElement.clientWidth;
         const vh = renderer.domElement.clientHeight;
         const density = labelDensityRef.current;
-        const maxCount = density === 'off' ? 0 : density === 'dense' ? 72 : 30;
+        const isNarrow = vw < 640;
+        const maxCount =
+          density === 'off' ? 0 : density === 'dense' ? (isNarrow ? 22 : 72) : isNarrow ? 8 : 30;
+        // On a phone names need air around them to be read and tapped
+        const gapX = isNarrow ? 12 : 6;
+        const gapY = isNarrow ? 12 : 4;
         const safeBottom = vh - (vw < 768 ? 112 : 92);
 
         const projected: {
@@ -939,18 +947,18 @@ export function Tree3DView({
           const hh = entry.height * 0.5;
           const x1 = sx - hw;
           const x2 = sx + hw;
-          // Next-step names stack above or below their node instead of disappearing
+          // The names that matter most stack above or below their node instead of disappearing
           const shift = entry.alwaysShow
             ? 0
-            : (entry.isNextStep ? NEXT_STEP_LABEL_SHIFTS : NO_LABEL_SHIFT).find(
+            : (entry.canShift ? LABEL_SHIFTS : NO_LABEL_SHIFT).find(
                 (dy) =>
                   !tmpPlaced.some(
                     (b) =>
                       !(
-                        x2 + 6 < b.x1 ||
-                        x1 - 6 > b.x2 ||
-                        sy + hh - 10 + dy + 4 < b.y1 ||
-                        sy - hh - 10 + dy - 4 > b.y2
+                        x2 + gapX < b.x1 ||
+                        x1 - gapX > b.x2 ||
+                        sy + hh - 10 + dy + gapY < b.y1 ||
+                        sy - hh - 10 + dy - gapY > b.y2
                       ),
                   ),
               );
@@ -1662,6 +1670,7 @@ export function Tree3DView({
 
     if (isSingleLeafRoot) return;
 
+    const isNarrow = layer.clientWidth < 640;
     const entries: LabelEntry[] = [];
     // One step down or up from the selection must stay readable, so both are clickable
     const selectedParentId = selectedNodeId ? layout.nodeById.get(selectedNodeId)?.parentId : null;
@@ -1699,12 +1708,12 @@ export function Tree3DView({
 
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'tree3d-label-pill cursor-pointer rounded-full border px-2 py-0.5 text-[10.5px] leading-tight whitespace-nowrap backdrop-blur-sm transition-colors';
+      btn.className = `tree3d-label-pill cursor-pointer rounded-full border ${isNarrow ? 'px-2.5 py-1 text-[13px]' : 'px-2 py-0.5 text-[11px]'} leading-tight whitespace-nowrap backdrop-blur-sm transition-colors`;
       btn.style.opacity = '0';
       btn.style.pointerEvents = 'none';
 
       const colorHex = getNodeColor(item.node, colorMode, isDark, cladeColorMap);
-      const shortName = truncateLabel(nameOf(item.node), item.isRoot ? 26 : 22);
+      const shortName = truncateLabel(nameOf(item.node), item.isRoot ? 26 : isNarrow ? 20 : 22);
       const countText = item.isCollapsed
         ? ` ${formatCollapsedCount(item.node, showDialects, formatNumber)}`
         : '';
@@ -1757,7 +1766,6 @@ export function Tree3DView({
       layer.appendChild(btn);
       labelPoolRef.current.push(btn);
 
-      const estW = Math.min(200, Math.max(46, btn.textContent.length * 6.4 + 18));
       const yLift = item.isCollapsed ? getCanopyRadius3D(item.node.lc) + 4 : item.isRoot ? 10 : 5;
       entries.push({
         id,
@@ -1768,17 +1776,19 @@ export function Tree3DView({
           : isNextStep(item)
             ? 80
             : item.isCollapsed
-              ? 60
+              ? 55 + Math.min(20, Math.log10(item.node.lc + 1) * 7)
               : activeLineageIds.has(id)
                 ? 50
                 : 20,
-        width: estW,
-        height: 21,
+        width: 0,
+        height: isNarrow ? 27 : 22,
         alwaysShow,
-        isNextStep: isNextStep(item),
+        canShift: isNextStep(item) || (item.isCollapsed && item.node.lc >= BIG_BRANCH),
       });
     }
 
+    // Measured once they are all in place, so the page is laid out a single time
+    for (const entry of entries) entry.width = entry.el.offsetWidth;
     labelsRef.current = entries;
   }, [
     layout,

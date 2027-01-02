@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, ChevronRight, X } from 'lucide-react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowRight, ChevronRight, Globe, Share2, X } from 'lucide-react';
 import { loadTree } from '../../lib/dataClient';
 import { useLang } from '../../lib/i18n';
 import { getDisplayName, getLocalizedName } from '../../lib/names';
@@ -8,10 +8,17 @@ import { suggestStartLanguages, type StartLanguage } from '../../lib/startLangua
 import { getAncestorPath } from '../../lib/treeUtils';
 import type { RootKind, TreeNode } from '../../types/glottolog';
 
+const ShareCardDialog = lazy(() => import('./ShareCardDialog'));
+
+const QUIET_BUTTON =
+  'inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full px-3 text-sm font-medium text-[#b45309] hover:bg-[#b45309]/10 focus-visible:outline-2 focus-visible:outline-[#b45309] dark:text-[#e8b85c] dark:hover:bg-[#e8b85c]/12 dark:focus-visible:outline-[#e8b85c]';
+
 interface StartWithYourLanguageProps {
   kindOf: (rootId: string) => RootKind;
   onOpen: (familyId: string, languageId: string, growLineage: boolean) => void;
   onOpenSearch: () => void;
+  /** Missing where the globe cannot be drawn */
+  onShowOnGlobe?: (languageId: string) => void;
 }
 
 interface Loaded {
@@ -51,11 +58,17 @@ function pickSteps(path: TreeNode[]): TreeNode[] {
   return [path[0], ...steps, path[path.length - 1]];
 }
 
-export function StartWithYourLanguage({ kindOf, onOpen, onOpenSearch }: StartWithYourLanguageProps) {
+export function StartWithYourLanguage({
+  kindOf,
+  onOpen,
+  onOpenSearch,
+  onShowOnGlobe,
+}: StartWithYourLanguageProps) {
   const { lang, t } = useLang();
   const [chosen, setChosen] = useState<StartLanguage | null>(null);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const requestRef = useRef(0);
 
   const suggestions = useMemo(() => {
@@ -202,21 +215,47 @@ export function StartWithYourLanguage({ kindOf, onOpen, onOpenSearch }: StartWit
                     {distantNames}.
                   </p>
                 )}
-                <button
-                  type="button"
-                  onClick={() => onOpen(chosen.rootId, chosen.id, canGrow)}
-                  className="mt-3.5 inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-[#1c1b18] px-4.5 text-sm font-medium text-[#faf7f0] hover:bg-[#2e2c27] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b45309] dark:bg-[#f6f1e7] dark:text-[#12191d] dark:hover:bg-white dark:focus-visible:outline-[#e8b85c]"
-                >
-                  {canGrow
-                    ? t('Watch its branch grow in 3D', 'Ver crecer su rama en 3D', 'Смотреть, как растёт его ветвь')
-                    : t('See it in 3D', 'Verla en 3D', 'Открыть в 3D')}
-                  <ArrowRight className="h-4 w-4" />
-                </button>
+                <div className="mt-3.5 flex flex-wrap items-center gap-x-1 gap-y-2">
+                  <button
+                    type="button"
+                    onClick={() => onOpen(chosen.rootId, chosen.id, canGrow)}
+                    className="mr-1 inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-[#1c1b18] px-4.5 text-sm font-medium text-[#faf7f0] hover:bg-[#2e2c27] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b45309] dark:bg-[#f6f1e7] dark:text-[#12191d] dark:hover:bg-white dark:focus-visible:outline-[#e8b85c]"
+                  >
+                    {canGrow
+                      ? t('Watch its branch grow in 3D', 'Ver crecer su rama en 3D', 'Смотреть, как растёт его ветвь')
+                      : t('See it in 3D', 'Verla en 3D', 'Открыть в 3D')}
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                  {onShowOnGlobe && (
+                    <button
+                      type="button"
+                      onClick={() => onShowOnGlobe(chosen.id)}
+                      className={QUIET_BUTTON}
+                    >
+                      <Globe className="h-4 w-4" />
+                      {t('On the globe', 'En el globo', 'На глобусе')}
+                    </button>
+                  )}
+                  <button type="button" onClick={() => setSharing(true)} className={QUIET_BUTTON}>
+                    <Share2 className="h-4 w-4" />
+                    {t('Share', 'Compartir', 'Поделиться')}
+                  </button>
+                </div>
               </>
             )}
           </div>
         )}
       </div>
+
+      {sharing && chosen && (
+        <Suspense fallback={null}>
+          <ShareCardDialog
+            languageId={chosen.id}
+            rootId={chosen.rootId}
+            onClose={() => setSharing(false)}
+          />
+        </Suspense>
+      )}
     </section>
   );
 }

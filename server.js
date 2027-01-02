@@ -15,6 +15,7 @@ const port = Number(process.env.PORT) || 8080;
 const host = process.env.K_SERVICE ? '0.0.0.0' : '127.0.0.1';
 
 const ONE_YEAR = 'public, max-age=31536000, immutable';
+const PAGE_LANGS = ['en', 'es', 'ru'];
 const ENCODINGS = [
   ['br', '.br'],
   ['gzip', '.gz'],
@@ -91,6 +92,13 @@ function usePrecompressed(req, res, next) {
   next();
 }
 
+/** The page in the language of the link or, failing that, of the browser. */
+function pageFor(req) {
+  const wanted = PAGE_LANGS.includes(req.query.lang) ? req.query.lang : req.acceptsLanguages(PAGE_LANGS);
+  const page = `/index.${wanted}.html`;
+  return distFiles.has(page) ? page : '/index.html';
+}
+
 function cacheControlFor(req) {
   if (req.path.startsWith('/assets/')) return ONE_YEAR;
   if (req.path.startsWith('/data/')) {
@@ -102,8 +110,8 @@ function cacheControlFor(req) {
 
 app.use(
   (req, res, next) => {
-    // index.html is answered below, always revalidated
-    if (req.path === '/index.html') req.url = '/';
+    // index.html and its translations are answered below, always revalidated
+    if (/^\/index(\.\w+)?\.html$/.test(req.path)) req.url = '/';
     next();
   },
   usePrecompressed,
@@ -140,7 +148,8 @@ app.get(
       res.status(503).json({ error: 'Build not found. Run npm run build first.' });
       return;
     }
-    req.url = '/index.html';
+    res.vary('Accept-Language');
+    req.url = pageFor(req);
     usePrecompressed(req, res, next);
   },
   (req, res) => {

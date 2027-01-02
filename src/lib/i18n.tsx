@@ -8,11 +8,14 @@ import {
   type ReactNode,
 } from 'react';
 
+import { PAGE_META } from './pageMeta';
+
 export type UiLang = 'en' | 'es' | 'ru';
 
 export const SUPPORTED_LANGS: UiLang[] = ['en', 'es', 'ru'];
 
-const LANG_STORAGE_KEY = 'atlas-lang';
+// Only holds a language the reader chose; 'atlas-lang' also held the one shown by default
+const LANG_STORAGE_KEY = 'atlas-lang-choice';
 
 function resolveInitialLang(): UiLang {
   if (typeof window === 'undefined') return 'en';
@@ -27,6 +30,10 @@ function resolveInitialLang(): UiLang {
     if (saved === 'en' || saved === 'es' || saved === 'ru') return saved;
   } catch {
     // Ignore storage access errors
+  }
+  for (const tag of navigator.languages ?? []) {
+    const preferred = SUPPORTED_LANGS.find((lang) => tag.toLowerCase().split('-')[0] === lang);
+    if (preferred) return preferred;
   }
   return 'en';
 }
@@ -55,37 +62,33 @@ const enFormatter = new Intl.NumberFormat('en-US');
 const esFormatter = new Intl.NumberFormat('es-419');
 const ruFormatter = new Intl.NumberFormat('ru-RU');
 
-const PAGE_TITLES: Record<UiLang, string> = {
-  en: 'Phylogenetic Language Atlas — Glottolog 5.4',
-  es: 'Atlas Filogenético de Lenguas — Glottolog 5.4',
-  ru: 'Филогенетический атлас языков — Glottolog 5.4',
-};
-
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<UiLang>(() => resolveInitialLang());
 
   useEffect(() => {
     if (typeof document !== 'undefined') {
       document.documentElement.lang = lang;
-      document.title = PAGE_TITLES[lang];
-    }
-    try {
-      localStorage.setItem(LANG_STORAGE_KEY, lang);
-    } catch {
-      // Ignore storage errors
+      document.title = PAGE_META[lang].title;
     }
   }, [lang]);
 
   const setLang = useCallback((next: UiLang) => {
     setLangState(next);
+    try {
+      localStorage.setItem(LANG_STORAGE_KEY, next);
+    } catch {
+      // Ignore storage errors
+    }
+    // A link that asked for another language would bring it back on reload
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('lang')) return;
+    url.searchParams.set('lang', next);
+    window.history.replaceState(window.history.state, '', url);
   }, []);
 
   const toggleLang = useCallback(() => {
-    setLangState((prev) => {
-      const idx = SUPPORTED_LANGS.indexOf(prev);
-      return SUPPORTED_LANGS[(idx + 1) % SUPPORTED_LANGS.length];
-    });
-  }, []);
+    setLang(SUPPORTED_LANGS[(SUPPORTED_LANGS.indexOf(lang) + 1) % SUPPORTED_LANGS.length]);
+  }, [lang, setLang]);
 
   const t = useCallback(
     (en: string, es: string, ru: string) => {

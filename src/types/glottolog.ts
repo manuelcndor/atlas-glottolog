@@ -152,7 +152,7 @@ export interface TreeCanvasProps {
   activeCladeColor?: string;
 }
 
-/** [id, name, root index, lat, lon, AES level (0 = unknown), macroarea index, speakers, ISO code, Spanish name] */
+/** [id, name, root index, lat, lon, AES level (0 = unknown), macroarea index, speakers, ISO code, Spanish name, country codes separated by spaces] */
 export type GlobeItem = [
   string,
   string,
@@ -162,6 +162,7 @@ export type GlobeItem = [
   number,
   number,
   number,
+  string,
   string,
   string,
 ];

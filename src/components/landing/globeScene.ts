@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { LAND_RINGS } from '../../lib/landOutline';
 import type { GlobeItem } from '../../types/glottolog';
+import { createLabelLayer, type GlobeLabel } from './globeLabels';
+import { createThreadLayer } from './globeThreads';
 
 export type GlobePick = { index: number; x: number; y: number };
 
@@ -19,6 +21,11 @@ export interface GlobeScene {
   /** Macroarea index to highlight, or -1 for all */
   setMacroarea: (index: number) => void;
   setSelected: (index: number | null) => void;
+  /** Languages to keep bright while the rest dims, or null for no focus */
+  setFocus: (indices: Iterable<number> | null) => void;
+  /** Threads of light from one language to others */
+  setThreads: (from: number, to: { index: number; color: string; close: boolean }[]) => void;
+  setLabels: (labels: GlobeLabel[]) => void;
   flyTo: (lat: number, lon: number, distance?: number) => void;
   zoomBy: (factor: number) => void;
   dispose: () => void;
@@ -187,6 +194,7 @@ export function createGlobeScene({
   const phases = new Float32Array(count);
   const levels = new Float32Array(count);
   const areas = new Float32Array(count);
+  const focus = new Float32Array(count).fill(1);
   items.forEach((item, i) => {
     const direction = toVector(item[3], item[4]);
     directions[i] = direction;
@@ -204,6 +212,7 @@ export function createGlobeScene({
   geometry.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
   geometry.setAttribute('aLevel', new THREE.BufferAttribute(levels, 1));
   geometry.setAttribute('aArea', new THREE.BufferAttribute(areas, 1));
+  geometry.setAttribute('aFocus', new THREE.BufferAttribute(focus, 1));
 
   const uniforms = {
     uTime: { value: 0 },
@@ -212,6 +221,7 @@ export function createGlobeScene({
     uTwinkle: { value: reducedMotion ? 0 : 1 },
     uLit: { value: new Array<number>(LEVEL_COUNT).fill(1) },
     uArea: { value: -1 },
+    uFocus: { value: 0 },
   };
   const lights = new THREE.Points(
     geometry,
@@ -230,12 +240,14 @@ export function createGlobeScene({
         attribute float aPhase;
         attribute float aLevel;
         attribute float aArea;
+        attribute float aFocus;
         uniform float uTime;
         uniform float uPixelRatio;
         uniform float uZoom;
         uniform float uTwinkle;
         uniform float uLit[${LEVEL_COUNT}];
         uniform float uArea;
+        uniform float uFocus;
         varying vec3 vColor;
         varying float vLight;
         void main() {
@@ -253,7 +265,7 @@ export function createGlobeScene({
           float twinkle = 1.0 + 0.22 * uTwinkle * sin(uTime * (0.8 + aPhase) + aPhase * 40.0);
           float inArea = (uArea < -0.5 || abs(aArea - uArea) < 0.5) ? 1.0 : 0.07;
 
-          vLight = mix(0.28, twinkle * flicker, lit) * facing * inArea;
+          vLight = mix(0.28, twinkle * flicker, lit) * facing * inArea * mix(1.0, mix(0.1, 1.0, aFocus), uFocus);
           vColor = mix(vec3(0.55, 0.62, 0.72), aColor, lit);
           gl_Position = projectionMatrix * mv;
           gl_PointSize = aSize * mix(0.7, 1.0, lit) * 3.0 * uZoom * uPixelRatio;
@@ -266,7 +278,7 @@ export function createGlobeScene({
           if (d > 1.0) discard;
           float core = smoothstep(0.42, 0.12, d);
           float halo = pow(1.0 - d, 2.4) * 0.42;
-          vec3 color = mix(vColor, vec3(1.0), core * 0.3);
+          vec3 color = mix(vColor, vec3(1.0), core * 0.22);
           gl_FragColor = vec4(color * (core + halo) * vLight, 1.0);
         }`,
     }),
@@ -280,6 +292,10 @@ export function createGlobeScene({
   marker.visible = false;
   globe.add(marker);
 
+  const threads = createThreadLayer(reducedMotion);
+  globe.add(threads.object);
+  const labels = createLabelLayer(container, (index) => onSelect(index));
+
   // View state: the point of the Earth facing the reader, and how close they are
   let lat = 12;
   let lon = 20;
@@ -292,6 +308,7 @@ export function createGlobeScene({
   let hovering = false;
   let width = 1;
   let height = 1;
+  let focusGoal = 0;
   const litGoal = new Array<number>(LEVEL_COUNT).fill(1);
 
   /** Keep the whole globe inside narrow, tall containers. */
@@ -303,10 +320,20 @@ export function createGlobeScene({
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
+    threads.setSize(width, height);
   };
   const resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe(container);
   resize();
+
+  /** Screen position of a language; false when it is on the far side */
+  const toScreen = (index: number, out: THREE.Vector3): boolean => {
+    out.copy(directions[index]).applyMatrix4(globe.matrixWorld);
+    if (out.z < 1 / camera.position.z + 0.08) return false;
+    out.project(camera);
+    out.set((out.x * 0.5 + 0.5) * width, (-out.y * 0.5 + 0.5) * height, 0);
+    return true;
+  };
 
   const projected = new THREE.Vector3();
   const pickAt = (clientX: number, clientY: number, reach: number): GlobePick | null => {
@@ -320,6 +347,8 @@ export function createGlobeScene({
     let bestScore = Infinity;
     for (let i = 0; i < count; i += 1) {
       if (uniforms.uArea.value >= 0 && items[i][6] !== uniforms.uArea.value) continue;
+      // While a family or a country stands out, the dimmed lights do not get in the way
+      if (focusGoal > 0 && focus[i] < 0.5) continue;
       projected.copy(directions[i]).applyMatrix4(globe.matrixWorld);
       if (projected.z < horizon) continue;
       projected.project(camera);
@@ -415,6 +444,11 @@ export function createGlobeScene({
       uniforms.uLit.value[i] += Math.sign(gap) * Math.min(Math.abs(gap), step);
     }
 
+    const focusStep = reducedMotion ? 1 : dt * 2.5;
+    const focusGap = focusGoal - uniforms.uFocus.value;
+    uniforms.uFocus.value += Math.sign(focusGap) * Math.min(Math.abs(focusGap), focusStep);
+    threads.update(dt);
+
     if (goal) {
       const k = reducedMotion ? 1 : 1 - Math.exp(-4 * dt);
       const turn = ((((goal.lon - lon) % 360) + 540) % 360) - 180;
@@ -437,7 +471,7 @@ export function createGlobeScene({
       if (Math.abs(spinLon) > 0.002) lon += spinLon * dt * 60;
       if (Math.abs(spinLat) > 0.002) lat = Math.max(-80, Math.min(80, lat + spinLat * dt * 60));
       const idle = now - lastTouched > IDLE_BEFORE_SPIN_MS;
-      if (idle && !reducedMotion && !hovering && selected == null && uniforms.uArea.value < 0) {
+      if (idle && !reducedMotion && !hovering && selected == null && focusGoal === 0 && uniforms.uArea.value < 0) {
         lon -= AUTO_SPIN_DEG * dt;
       }
     }
@@ -454,6 +488,7 @@ export function createGlobeScene({
       onHover(pick);
     }
     renderer.render(scene, camera);
+    labels.place(toScreen, width, height);
   };
 
   // Only spend GPU time while the globe is on screen
@@ -495,6 +530,24 @@ export function createGlobeScene({
       marker.position.copy(directions[index]).multiplyScalar(1.006);
       marker.lookAt(marker.getWorldPosition(new THREE.Vector3()).multiplyScalar(2));
     },
+    setFocus(indices) {
+      focusGoal = indices ? 1 : 0;
+      if (!indices) return;
+      focus.fill(0);
+      for (const index of indices) focus[index] = 1;
+      geometry.getAttribute('aFocus').needsUpdate = true;
+    },
+    setThreads(from, to) {
+      threads.set(
+        to.map(({ index, color, close }) => ({
+          from: directions[from],
+          to: directions[index],
+          color,
+          close,
+        })),
+      );
+    },
+    setLabels: labels.set,
     flyTo(nextLat, nextLon, nextDistance) {
       spinLon = 0;
       spinLat = 0;
@@ -517,6 +570,8 @@ export function createGlobeScene({
         mesh.geometry.dispose();
         (mesh.material as THREE.Material).dispose();
       }
+      threads.dispose();
+      labels.dispose();
       earthTexture.dispose();
       renderer.dispose();
       canvas.remove();

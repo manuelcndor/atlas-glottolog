@@ -1,3 +1,4 @@
+import type { WordsData } from './words';
 import type { GlobeData, OverviewData, RootKind, SearchIndexFile, TreeNode } from '../types/glottolog';
 
 const cache: {
@@ -93,6 +94,16 @@ export function loadGlobe(): Promise<GlobeData> {
       });
   }
   return inFlight.globe;
+}
+
+let words: Promise<WordsData> | null = null;
+
+export function loadWords(): Promise<WordsData> {
+  words ??= fetchJson<WordsData>('/data/words.json', 'the word lists').catch((error: unknown) => {
+    words = null;
+    throw error;
+  });
+  return words;
 }
 
 export function loadIsolates(): Promise<Record<string, TreeNode>> {

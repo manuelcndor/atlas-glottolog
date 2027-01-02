@@ -1,6 +1,7 @@
 import type { AesLevel, RootKind, TreeNode } from '../types/glottolog';
 import { pluralRu, type UiLang } from './i18n';
 import { getDisplayName, getLocalizedName } from './names';
+import { RUSSIAN_ALIASES } from './russianAliases';
 import { formatCountryName } from './theme';
 
 export const NUMBER_LOCALES: Record<UiLang, string> = { en: 'en-US', es: 'es-419', ru: 'ru-RU' };
@@ -190,7 +191,7 @@ function summarizeLanguage(
       .find(
         (a) =>
           a.lc >= KNOWN_BRANCH_MIN &&
-          (lang === 'ru' ? getLocalizedName(a, 'ru') : a.es?.startsWith('Lenguas ')),
+          (lang === 'ru' ? a.id in RUSSIAN_ALIASES : a.es?.startsWith('Lenguas ')),
       );
     const family = familyInText(root, lang);
     out.push(

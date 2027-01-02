@@ -10,7 +10,8 @@
     "build": "vite build",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
-    "data:build": "node scripts/build-glottolog-data.mjs"
+    "data:build": "node scripts/build-glottolog-data.mjs",
+    "data:words": "node scripts/build-words-data.mjs"
   },
   "dependencies": {
     "d3-hierarchy": "^3.1.2",
